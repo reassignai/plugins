@@ -11,7 +11,7 @@ description: >-
   changing times. Requires the Reassign MCP; not for diagnosis or treatment.
 license: Apache-2.0
 metadata:
-  version: "1.27.0"
+  version: "1.27.1"
   author: Pogled Naprej d.o.o.
   category: productivity
 ---
@@ -111,10 +111,13 @@ event carries it. Set it with `kind` on a `write_events` create/update or a
 
 - **blocking** (default) — occupies time, cannot overlap; counts in
   `loadByArea`/`loadByActivityType`/`loadByProject` and consumes free slots.
+  A group span is the exception: it takes no time, but its tasks do.
 - **non_blocking** — the user's own marker for a background state (fasting,
   on call, out of office) that may overlap anything and never conflicts. It
   does *not* take time or consume free slots; its minutes surface separately
   as `nonBlockingLoadByArea`/`nonBlockingLoadByActivityType` (no project load).
+  A non_blocking task of a group is the exception: it takes time and counts in
+  `loadBy*`, not in `nonBlockingLoadBy*`.
   Use it when the user wants something present on the dial without it blocking
   scheduling.
 - **reference** — see-only (a memo): someone else's time or a marker the user
@@ -136,7 +139,8 @@ takes no time, and an empty group takes no time. Its tasks (`taskIds`, the
 non_blocking events fully inside it) are the real time.
 
 - **Busy time.** Count the blocking events that are not groups, plus the
-  tasks of each group. Never count the span of a group.
+  tasks of each group. Never count the span of a group. `loadBy*` count this
+  way. `freeSlots` still treats a group span as busy.
 - **Add to a group.** A new blocking event that fits fully inside a group
   becomes one of its tasks. One that only partly overlaps a group is not
   added. Ask the user whether to extend the group for that day. Then update
@@ -524,7 +528,8 @@ Manage projects with `manage_categories` (references/taxonomy.md §Projects).
 - **Read.** Every event (`days[].events`, `find_event`, a write echo) and Inbox
   item has `projectId` (null when unset) and `priority` (0 none, 1 low,
   2 medium, 3 high, 4 urgent). A `series` row does not have them.
-  `loadByProject` is `[{projectId, minutes, eventCount}]` of blocking time,
+  `loadByProject` is `[{projectId, minutes, eventCount}]` of blocking time
+  (events that are not groups, plus group tasks),
   most minutes first; `projectId: null` is the no-project bucket. A read of 2
   or more days also has a top-level `loadByProject`, the sum of its days. In
   that sum, a cross-midnight event counts once in `eventCount`, and its minutes

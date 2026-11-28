@@ -162,10 +162,12 @@ to both: it decides whether an event *occupies time*.
   `calendarId: null` (unlink) can change the kind, because the event is local
   after the op. This also works on a `readOnly` all-day event. The exception
   does not apply to an event that reads `allDaySpan` (§All-day events).
-- `loadByArea`/`loadByActivityType`/`loadByProject` and the free-slot math
-  do not count non-blocking minutes. When present, those minutes show
+- `loadByArea`/`loadByActivityType`/`loadByProject` count the blocking events
+  that are not groups, plus the tasks of groups. The free-slot math does not
+  count other non-blocking minutes. When present, those minutes show
   separately as `nonBlockingLoadByArea` / `nonBlockingLoadByActivityType`
-  (there is no `nonBlockingLoadByProject`). So "where did my time go" still
+  (there is no `nonBlockingLoadByProject`). These two fields leave out the
+  tasks of groups, so no minute counts twice. So "where did my time go" still
   accounts for a day with a long fast, and those bands do not block work.
 - **reference** is see-only: never move or delete it unless the user
   explicitly asks. It takes no time, so work may go over it. Treat it as
@@ -192,7 +194,8 @@ or `mirrorCalendarIds`.
 
 - **Busy time.** For "how busy am I", load and "overbooked", count the
   blocking events that are not groups, plus the tasks of each group. Never
-  count the span of a group. The tasks are the real time.
+  count the span of a group. The tasks are the real time. `loadBy*` count this
+  way. `freeSlots` still treats a group span as busy for a new blocking event.
 - **A new event inside a group.** A new blocking event that fits fully inside
   a group becomes one of its tasks.
 - **A new event that partly overlaps a group.** It is not added. The group
@@ -210,6 +213,10 @@ or `mirrorCalendarIds`.
   `warnings:["group_misfit"]`, and the day `checks` show the misfit. Repeat
   the warning to the user. `left_group` marks a write that took a task out of
   its group.
+- **Write notes.** A `write_events` result row or a `manage_inbox` `schedule`
+  row can have `notes`, an array of strings. A note says that an event is
+  inside a group and is a task there now, that it partly overlaps a group, or
+  that it is a time shield misfit. Tell the user each note.
 - **Ungroup.** `isGroup: false` on a one-off group makes its former blocking
   tasks blocking again on free time. The echo lists them in `restoredIds`.
   `isGroup` and `accepts` belong to the whole series.

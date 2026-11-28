@@ -70,7 +70,7 @@ event edits, `delete_events` for removals, and
    out of the reply; summarize it.
 2. Summarize planned time **by area** using area/type load, and actuals from
    recorded reflection. The top-level `loadByProject` (a read of 2 or more
-   days) gives the planned blocking time per project; `projectId: null` is the
+   days) gives the planned time per project (blocking events that are not groups, plus group tasks); `projectId: null` is the
    no-project bucket. A planned block alone is not evidence it happened.
    Name one win and one concrete adjustment. Where blocks
    carry microtasks, the `done` items of their `checklist` are finer evidence than the
