@@ -38,6 +38,7 @@ plugins/                                  ← repo root = Agent Plugins root; cl
 │           ├── focus.md             ← focus intervals, live sessions, and saved rhythms
 │           ├── context.md           ← event and Inbox search, weather, and energy
 │           ├── workflows.md
+│           ├── backlog.md            ← the Inbox: parked blocks, filters, ops, and sources
 │           ├── taxonomy.md
 │           ├── calendars.md          ← calendar, task-app, and health sync, import policies, event kinds, all-day events, mirroring
 │           ├── reflection.md         ← reviewing a past day: marks + adherence

@@ -92,7 +92,7 @@ The rules below are provider-agnostic. Task apps share these behaviors:
   schedule in TickTick. Completed TickTick history cannot change the current
   task.
 - **Linear limits.** A task delete moves a Linear issue to the Linear trash
-  (SKILL.md §Backlog). A team can map
+  (references/backlog.md). A team can map
   estimate points to hours. The user sets this in the app, and the Inbox
   duration then follows the estimate. `get_schedule` does not show it.
 
@@ -172,9 +172,10 @@ to both: it decides whether an event *occupies time*.
 - **reference** is see-only: never move or delete it unless the user
   explicitly asks. It takes no time, so work may go over it. Treat it as
   information, not a commitment.
-- Busy time, load, "overbooked" and clashes count blocking events only. A
-  `non_blocking` or `reference` event never adds time and never clashes. A
-  group is the one exception (§Groups and time shields).
+- Busy time, load and "overbooked" count the blocking events that are not
+  groups, plus the tasks of groups (§Groups and time shields). A `reference`
+  event, or a `non_blocking` event that is not a group task, never adds time
+  and never clashes.
 
 ## Groups and time shields
 
@@ -197,16 +198,16 @@ or `mirrorCalendarIds`.
   count the span of a group. The tasks are the real time. `loadBy*` count this
   way. `freeSlots` still treats a group span as busy for a new blocking event.
 - **A new event inside a group.** A new blocking event that fits fully inside
-  a group becomes one of its tasks.
-- **A new event that partly overlaps a group.** It is not added. The group
-  does not extend by itself. Ask the user whether to extend the group for
-  that day. With a yes, update the group's `start` or `end` with
-  `write_events`, then add the event. For a repeating group, update the
-  occurrence id (`<seriesId>@YYYY-MM-DD`). The group cannot grow over another
-  group or a blocking event, or past 24 hours. Then offer another time.
+  a group becomes one of its tasks. `write_events` create and `manage_inbox`
+  `schedule` both do this. The row has a note.
+- **A new event that partly overlaps a group.** It is refused. The group does
+  not extend by itself. Ask the user whether to extend the group for that
+  day. With a yes, update the group's `start` or `end` with `write_events`,
+  then add the event. For a repeating group, update the occurrence id
+  (`<seriesId>@YYYY-MM-DD`). The group cannot grow over another group or a
+  blocking event, or past 24 hours. Otherwise offer another time.
 - **Time shield.** `accepts` lists the areas and activity types that belong
-  in the group. When the user asks to block something in a shielded group
-  and its area or activity type does not fit, warn the user. Say what fits
+  in the group. When an event does not fit, warn the user. Say what fits
   ("Deep focus is for Work; Gym is Health"). Offer another time or another
   area. Never put a misfit in a group in silence.
 - **The misfit warning.** A misfit write still lands. The echo has
@@ -214,12 +215,21 @@ or `mirrorCalendarIds`.
   the warning to the user. `left_group` marks a write that took a task out of
   its group.
 - **Write notes.** A `write_events` result row or a `manage_inbox` `schedule`
-  row can have `notes`, an array of strings. A note says that an event is
-  inside a group and is a task there now, that it partly overlaps a group, or
-  that it is a time shield misfit. Tell the user each note.
-- **Ungroup.** `isGroup: false` on a one-off group makes its former blocking
-  tasks blocking again on free time. The echo lists them in `restoredIds`.
-  `isGroup` and `accepts` belong to the whole series.
+  row can have `notes`. A note says that an event is now a task of a group,
+  that it partly overlaps a group, or that it is a time shield misfit. Tell
+  the user each note.
+- **Order.** The order of tasks in a group is their start time. To reorder,
+  re-time the tasks.
+- **To-dos.** The `checklist` of a group holds its to-dos. They take no time.
+  A stored item can carry `after`, the series id of the block it follows.
+  No `after` places it before the first block. The `checklist` op keeps
+  `after` on a kept item `id`.
+- **Ungroup.** `isGroup: false` on a one-off group restores its former
+  blocking tasks to blocking, on free time. The echo lists them in
+  `restoredIds`. A repeating group keeps its tasks. `isGroup` and `accepts`
+  belong to the whole series.
+- **Sync.** A group never syncs to a calendar. A create or update with
+  `isGroup: true` and a `calendarId` or `mirrorCalendarIds` is refused.
 
 ## All-day events
 

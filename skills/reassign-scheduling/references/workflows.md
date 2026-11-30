@@ -203,7 +203,7 @@ intentions; the write surface is `manage_inbox`, the read path is
 `backlogPlannedOn`, `backlogProjectId` (an id, or `"none"`), and
 `backlogMinPriority` (0–4)). Search by name with `find_event {query}` and read
 its `inbox` results (context.md §Find events and Inbox items). A parked block
-may carry a planned day or window — see SKILL.md §Backlog.
+may carry a planned day or window — see references/backlog.md.
 
 1. **Capture without cramming.** The user rattles off tasks with no clear time,
    or the day's already full → `manage_inbox` `capture` ops (one batch, up to
@@ -212,7 +212,7 @@ may carry a planned day or window — see SKILL.md §Backlog.
    that area when the op sends no `areaId`), and `priority` (0–4) where known
    so a later placement sizes and classifies itself. A day named without a
    time ("sometime Friday") → capture with a planned day/window, not an
-   invented start time (SKILL.md §Backlog). When the user spells a parked
+   invented start time (references/backlog.md). When the user spells a parked
    intention out in pieces ("call the garage, get a quote, book it in"), that is
    one block with a `checklist`, not three parked blocks — and the
    steps ride along when it's later placed. Capturing something the user found
@@ -221,7 +221,7 @@ may carry a planned day or window — see SKILL.md §Backlog.
    and let `enrich` name it, since a paragraph of page text is not an intention.
    Neither field belongs on a task they simply told you about. A raw dump
    (pasted notes, a dictation transcript) → one `capture_text` op, and let
-   Reassign split it (SKILL.md §Backlog). Do not send it for tasks that you
+   Reassign split it (references/backlog.md). Do not send it for tasks that you
    already named with the user. When the user names a task list ("put it in
    Todoist Work"), send its `calendarId` (SKILL.md §Inbox Source).
 2. **Plan the day from the tray.** Read `get_schedule` with
@@ -252,7 +252,7 @@ may carry a planned day or window — see SKILL.md §Backlog.
    forward.
 4. **Re-plan overdue blocks.** An overdue block outlived its planned
    window — offer to place it, re-plan it, or return it to Someday per
-   SKILL.md §Backlog (a recurring task's date is provider-owned;
+   references/backlog.md (a recurring task's date is provider-owned;
    see references/calendars.md).
 5. **Prune.** Drop a dead intention with `remove`; edit one in place with
    `update`. Surface an `undoToken` when returned (references/limits.md).
@@ -299,7 +299,7 @@ scheduled, and the steps carry over when it is.
    its hours free; a non-blocking band may overlap real work without conflict.
 3. When scheduling work, treat both as free time: work may go over them. Respect
    a non-blocking band's intent (e.g. do not put a meal inside a fast).
-4. When the user asks how busy or overbooked they are, count blocking events
-   only. A reference or non-blocking event adds no time and is never a clash.
-   A group is the exception: count its tasks, never its span. See
-   references/calendars.md §Groups and time shields.
+4. When the user asks how busy or overbooked they are, count the blocking
+   events that are not groups, plus the tasks of groups. Never count a group
+   span. A reference or other non-blocking event adds no time and never clashes.
+   See references/calendars.md §Groups and time shields.

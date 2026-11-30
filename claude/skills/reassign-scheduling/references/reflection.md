@@ -177,7 +177,7 @@ failures happen at the MCP gate (see references/limits.md).
    references/workflows.md §Weekly review).
 5. **Carry the leftovers.** For a block that was skipped, or whose checklist is
    only partly ticked, `capture` its **unticked steps** as a new parked block's
-   `checklist` (SKILL.md §Backlog). Use `capture`, not `park`: by this point the
+   `checklist` (references/backlog.md). Use `capture`, not `park`: by this point the
    block carries a reflect status, and `park` refuses a reviewed event — so
    parking the whole block is only an option *before* step 2, and only when a
    health source did not write actual times. Reflection
