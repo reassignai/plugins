@@ -191,7 +191,7 @@ or `mirrorCalendarIds`.
 | `groupId` | `get_schedule` day event | the group of a task, else `null` |
 | `overMinutes` | `get_schedule` day event | the task time past the end of the group |
 | `accepts` | every event | the time shield: `{areaIds, activityTypeIds}`; `null` or an empty list accepts any |
-| `restoredIds` | `write_events` update echo | the tasks that are blocking again after `isGroup: false` |
+| `restoredIds` | `write_events` update echo, `delete_events` echo | the tasks that are blocking again after an Ungroup or a group delete, as public ids |
 
 - **Busy time.** For "how busy am I", load and "overbooked", count the
   blocking events that are not groups, plus the tasks of each group. Never
@@ -224,10 +224,24 @@ or `mirrorCalendarIds`.
   A stored item can carry `after`, the series id of the block it follows.
   No `after` places it before the first block. The `checklist` op keeps
   `after` on a kept item `id`.
-- **Ungroup.** `isGroup: false` on a one-off group restores its former
-  blocking tasks to blocking, on free time. The echo lists them in
-  `restoredIds`. A repeating group keeps its tasks. `isGroup` and `accepts`
-  belong to the whole series.
+- **Ungroup.** Send `write_events` `update` with `isGroup: false` and
+  `kind: "non_blocking"` on a one-off group. Without `kind: "non_blocking"`,
+  no task is restored. Each task of the group becomes blocking when its time
+  is free. This includes a task that was never blocking: a task made in the
+  group or dropped in from the Inbox.
+- **Delete a group.** A `delete_events` delete of a whole one-off group does
+  the same restore. A `delete` op in REST `POST /api/v1/events` does it too.
+  An occurrence delete or a `scope: "future"` delete restores no task.
+- **Restore rules.** These rules apply to the Ungroup and to the group delete:
+  - A task on busy time stays non-blocking.
+  - A task in another group stays a task.
+  - A repeating group keeps its tasks as they are. `isGroup` and `accepts`
+    belong to the whole series.
+  - The echo lists the restored tasks in `restoredIds`, as public ids. A
+    one-day copy of a series has the id `<seriesId>@YYYY-MM-DD`.
+  - In one batch, a task that another op of the same batch targets is left
+    to that op.
+  - `undo_changes` puts back the kind of each task.
 - **Sync.** A group never syncs to a calendar. A create or update with
   `isGroup: true` and a `calendarId` or `mirrorCalendarIds` is refused.
 

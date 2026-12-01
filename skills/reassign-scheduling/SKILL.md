@@ -149,8 +149,11 @@ takes no time. Its tasks (`taskIds`) take the time. An empty group takes none.
   time or area. Tell the user each `notes` line.
 - **Order and to-dos.** Order in a group is start time: re-time to reorder.
   Group to-dos are checklist items (see Microtasks).
-- **Ungroup.** `isGroup: false` on a one-off group restores its former
-  blocking tasks. The echo lists them in `restoredIds`.
+- **Ungroup.** Send `isGroup: false` with `kind: "non_blocking"` on a one-off
+  group. Each task of the group becomes blocking when its time is free. A
+  `delete_events` delete of the whole one-off group does the same. A task on
+  busy time stays non-blocking. A repeating group keeps its tasks. The echo
+  lists the restored tasks in `restoredIds`.
 - A group never syncs to a calendar.
 
 See references/calendars.md §Groups and time shields.
