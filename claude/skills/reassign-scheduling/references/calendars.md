@@ -133,6 +133,24 @@ as events. The three calendars are Sleep, Workouts, and Mindful.
 - **Show on dial.** The user can turn off "Show on dial" for a health
   calendar. The day sync then paints no events from that calendar. A night
   that is not on the dial is thus not proof that no record exists.
+- **AI share (`healthAiShare`).** Reassign treats this MCP connection as a
+  third-party AI client. The user's `healthAiShare` opt-in sets which health
+  data the tools return. It is off by default. Only the user can change it,
+  in the Reassign app. No MCP tool changes it.
+  - **Off.** The results leave out each health event. This applies to the
+    `get_schedule` days, the load, `freeSlots`, the Day insights `checks`,
+    `find_event`, `show_day`, and the `energy` report. A write op that names a
+    health event gets `not_found`. A `clear` skips health events.
+  - **Off, on the user's own block.** The result removes the actual times that
+    a health source wrote (reflection.md §Health actual times).
+  - **On.** A health event shows its type as its `name` (Sleep, Workout,
+    Mindful, or Health) and its span. The result removes its `notes`,
+    `checklist`, reflect status, and actual times.
+  - **Moments.** A health moment entry never shows, also with the opt-in.
+  - **What to tell the user.** A day with no health events is not proof that
+    no record exists. A free slot can cover a hidden health event. Do not say
+    that a night or a workout is missing. Say that the health data is not
+    shared with AI, and that the user can share it in the app.
 - **Score.** A health event that is not `reference` counts in the day adherence,
   like any other event. An unmarked one counts as kept.
 - **Past days change.** A health record paints yesterday, today, or a day in the

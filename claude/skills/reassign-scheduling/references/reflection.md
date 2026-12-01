@@ -112,6 +112,8 @@ planned block that matches a sleep, workout, or mindful record.
 - The event reads as `reflect {status:"changed", actualStart, actualEnd}`. The
   read does not show if the user or a health source wrote the times. So do not
   say that the user reported them.
+- Without the `healthAiShare` opt-in, the read removes these times
+  (calendars.md §Health sources).
 - A user mark or a hand edit wins. A confirmed day gets no health write.
 - On a recurring series, the write forks that occurrence. A series that a
   calendar owns gets no write.
