@@ -241,6 +241,8 @@ or `mirrorCalendarIds`.
     one-day copy of a series has the id `<seriesId>@YYYY-MM-DD`.
   - In one batch, a task that another op of the same batch targets is left
     to that op.
+  - The busy time check counts the blocking events that the earlier ops of
+    the batch put in place, also each occurrence of a new series.
   - `undo_changes` puts back the kind of each task.
 - **Sync.** A group never syncs to a calendar. A create or update with
   `isGroup: true` and a `calendarId` or `mirrorCalendarIds` is refused.
