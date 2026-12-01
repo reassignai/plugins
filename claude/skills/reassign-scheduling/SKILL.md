@@ -11,7 +11,7 @@ description: >-
   changing times. Requires the Reassign MCP; not for diagnosis or treatment.
 license: Apache-2.0
 metadata:
-  version: "1.27.2"
+  version: "1.27.3"
   author: Pogled Naprej d.o.o.
   category: productivity
 ---
@@ -284,6 +284,12 @@ essentials:
   `area`, `activityType`, and `kind`, each `{mode:"automatic"}` or
   `{mode:"fixed", ...}`. See references/calendars.md for import explanations,
   the full surface, calendar targets, and copy styles.
+- **Health data and AI.** Without the user's `healthAiShare` opt-in, the
+  results leave out each health event. They also leave out the actual times
+  that a health source wrote. With the opt-in, a health event shows only its
+  type (Sleep, Workout, Mindful) and its span. A missing night is thus not
+  proof that the user did not sleep. Only the user can turn on the opt-in, in
+  the app (references/calendars.md §Health sources).
 
 ## Reflection (how a past day went)
 
@@ -336,6 +342,7 @@ Read these through `get_schedule` with `from` = `to` = the requested day:
 - `includeEnergy:true` adds an `energy` report string with forecast peak/dip
   windows from logged sleep. Use it when alertness matters to placement.
   Energy is modeled, not measured; with no logged sleep, relay the returned nudge.
+  Without the `healthAiShare` opt-in, the model does not use health sleep.
 - Both flags can share one call; either flag on a multi-day range is refused.
   `weatherLocation` requires `includeWeather:true`.
 
