@@ -197,33 +197,45 @@ to both: it decides whether an event *occupies time*.
 
 ## Groups and time shields
 
-A group is a timed blocking event with `isGroup: true`. It is a reservation
-in time, not time spent. Its span takes no time. An empty group takes no
-time. A group stays on the dial only: it has no calendar link, `calendarId`
-or `mirrorCalendarIds`.
+A group is a timed blocking event with `isGroup: true`. It is only a layer, and a
+reservation in time, not time spent. Its span takes no time. An empty group
+takes no time. A group stays on the dial only: it has no calendar link,
+`calendarId` or `mirrorCalendarIds`.
 
 | Field | Where | Meaning |
 |---|---|---|
 | `isGroup` | every event | `true` = a group |
-| `taskIds` | `get_schedule` day event | the tasks: the `non_blocking` events fully inside the group, by start |
+| `taskIds` | `get_schedule` day event | the tasks: the timed events fully inside the group, by start. A `reference` event, a health record, an all-day event and a group are never a task |
 | `groupId` | `get_schedule` day event | the group of a task, else `null` |
 | `overMinutes` | `get_schedule` day event | the task time past the end of the group |
 | `accepts` | every event | the time shield: `{areaIds, activityTypeIds}`; `null` or an empty list accepts any |
-| `restoredIds` | `write_events` update echo, `delete_events` echo | the tasks that are blocking again after an Ungroup or a group delete, as public ids |
 
 - **Busy time.** For "how busy am I", load and "overbooked", count the
   blocking events that are not groups, plus the tasks of each group. Never
-  count the span of a group. The tasks are the real time. `loadBy*` count this
-  way. `freeSlots` still treats a group span as busy for a new blocking event.
-- **A new event inside a group.** A new blocking event that fits fully inside
-  a group becomes one of its tasks. `write_events` create and `manage_inbox`
+  count the span of a group. The tasks are the real time, also a
+  `non_blocking` task. `loadBy*` count this way. `freeSlots` still treats a
+  group span as busy for a new blocking event.
+- **A task keeps its kind.** A group never changes the kind of a task: not
+  when the task joins, and not when the group goes away.
+- **Layer only.** A group has no area, activity type, or project. A
+  `write_events` create or update that sets one on a group fails with
+  `validation`. An update that makes an event a group clears its area,
+  activity type, project, and energy role.
+- **A new event inside a group.** A new event that fits fully inside a group
+  becomes one of its tasks. `write_events` create and `manage_inbox`
   `schedule` both do this. The row has a note.
-- **A new event that partly overlaps a group.** It is refused. The group does
-  not extend by itself. Ask the user whether to extend the group for that
-  day. With a yes, update the group's `start` or `end` with `write_events`,
-  then add the event. For a repeating group, update the occurrence id
-  (`<seriesId>@YYYY-MM-DD`). The group cannot grow over another group or a
-  blocking event, or past 24 hours. Otherwise offer another time.
+- **Clashes.** A group does not clash with a blocking event fully inside it.
+  Two blocking tasks of one group that overlap clash. The hint of a refusal
+  names the other blocking event.
+- **A new event that partly overlaps a group.** It crosses the group edge, so
+  it is refused. The group does not extend by itself. Ask the user whether to
+  extend the group for that day. With a yes, update the group's `start` or
+  `end` with `write_events`, then add the event. For a repeating group,
+  update the occurrence id (`<seriesId>@YYYY-MM-DD`). The group cannot grow
+  over another group or a blocking event, or past 24 hours. Otherwise offer
+  another time.
+- **Move a group.** An `update` or `shift` of a group moves only the group.
+  Shift its tasks too, in the same batch.
 - **Time shield.** `accepts` lists the areas and activity types that belong
   in the group. When an event does not fit, warn the user. Say what fits
   ("Deep focus is for Work; Gym is Health"). Offer another time or another
@@ -239,29 +251,18 @@ or `mirrorCalendarIds`.
 - **Order.** The order of tasks in a group is their start time. To reorder,
   re-time the tasks.
 - **To-dos.** The `checklist` of a group holds its to-dos. They take no time.
-  A stored item can carry `after`, the series id of the block it follows.
-  No `after` places it before the first block. The `checklist` op keeps
-  `after` on a kept item `id`.
-- **Ungroup.** Send `write_events` `update` with `isGroup: false` and
-  `kind: "non_blocking"` on a one-off group. Without `kind: "non_blocking"`,
-  no task is restored. Each task of the group becomes blocking when its time
-  is free. This includes a task that was never blocking: a task made in the
-  group or dropped in from the Inbox.
-- **Delete a group.** A `delete_events` delete of a whole one-off group does
-  the same restore. A `delete` op in REST `POST /api/v1/events` does it too.
-  An occurrence delete or a `scope: "future"` delete restores no task.
-- **Restore rules.** These rules apply to the Ungroup and to the group delete:
-  - A task on busy time stays non-blocking.
-  - A task in another group stays a task.
-  - A repeating group keeps its tasks as they are. `isGroup` and `accepts`
-    belong to the whole series.
-  - The echo lists the restored tasks in `restoredIds`, as public ids. A
-    one-day copy of a series has the id `<seriesId>@YYYY-MM-DD`.
-  - In one batch, a task that another op of the same batch targets is left
-    to that op.
-  - The busy time check counts the blocking events that the earlier ops of
-    the batch put in place, also each occurrence of a new series.
-  - `undo_changes` puts back the kind of each task.
+  An item can carry `after`, the series id of the task it follows. No `after`
+  places it before the first task. On the `checklist` op, `after` sets the
+  anchor and `null` puts the to-do first. A kept item `id` with no `after`
+  keeps its anchor. `after` must name a task of the group, else the row
+  fails with `validation`. `after` on an event that is not a group fails too.
+- **Reflect.** A group takes no `reflect` mark (`validation`). Mark its
+  tasks. The `review_day` warning about unmarked events skips groups.
+- **Ungroup.** `write_events` `update` with `isGroup: false` turns the group
+  off and keeps the event. Its to-dos stay as plain steps. A `delete_events`
+  delete of the whole group removes the event. Neither changes a task. A
+  blocking task can then overlap the event that stays. `isGroup` and
+  `accepts` belong to the whole series.
 - **Sync.** A group never syncs to a calendar. A create or update with
   `isGroup: true` and a `calendarId` or `mirrorCalendarIds` is refused.
 

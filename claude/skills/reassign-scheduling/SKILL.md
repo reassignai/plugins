@@ -11,7 +11,7 @@ description: >-
   changing times. Requires the Reassign MCP; not for diagnosis or treatment.
 license: Apache-2.0
 metadata:
-  version: "1.27.3"
+  version: "1.27.4"
   author: Pogled Naprej d.o.o.
   category: productivity
 ---
@@ -134,26 +134,30 @@ non-blocking. Someone else's time or a marker is reference.
 
 ## Groups (time reservations)
 
-A group (`isGroup: true`) is a reservation in time, not time spent. Its span
-takes no time. Its tasks (`taskIds`) take the time. An empty group takes none.
+A group (`isGroup: true`) is only a layer: a reservation in time, not time
+spent. Its span takes no time. Its tasks (`taskIds`) take the time: the timed
+events fully inside it, except `reference` events. A task keeps its own kind.
+An empty group takes none.
 
 - **Busy time.** Count the blocking events that are not groups, plus the
   tasks of each group. Never count a group span. `freeSlots` treats a group
   span as busy.
-- **Add to a group.** A blocking event that fits inside a group joins it as a
-  task. This holds for `write_events` create and `manage_inbox` `schedule`.
-  A partial overlap is refused. Ask the user whether to extend the group for
-  that day. Update the group first, then add the event.
+- **Add to a group.** An event that fits inside a group joins it as a task
+  and keeps its kind. This holds for `write_events` create and `manage_inbox`
+  `schedule`. A group does not clash with a task inside it. Two blocking tasks
+  that overlap clash. A partial overlap is refused. Ask the user whether to
+  extend the group for that day. Update the group first, then add the event.
+- **Layer only.** A group has no area, activity type, or project
+  (`validation`). A move of a group moves only the group: shift its tasks in
+  the same batch. A group takes no `reflect` mark: mark its tasks.
 - **Time shield.** `accepts` lists the areas and types that fit. A misfit
   lands with `group_misfit`. Tell the user, say what fits, and offer another
   time or area. Tell the user each `notes` line.
 - **Order and to-dos.** Order in a group is start time: re-time to reorder.
   Group to-dos are checklist items (see Microtasks).
-- **Ungroup.** Send `isGroup: false` with `kind: "non_blocking"` on a one-off
-  group. Each task of the group becomes blocking when its time is free. A
-  `delete_events` delete of the whole one-off group does the same. A task on
-  busy time stays non-blocking. A repeating group keeps its tasks. The echo
-  lists the restored tasks in `restoredIds`.
+- **Ungroup.** `isGroup: false` turns the group off and keeps the event. A
+  `delete_events` delete of the whole group removes it. Neither changes a
+  task: each task keeps its kind.
 - A group never syncs to a calendar.
 
 See references/calendars.md §Groups and time shields.
@@ -228,9 +232,10 @@ from a per-occurrence **done set** (the ticks of one day).
   block `kept`, and a `kept` mark ticks no step. Do not infer one from the
   other. Parked blocks carry steps with no `done` (references/backlog.md).
 - **Group to-dos.** The checklist of a group holds its to-dos. They take no
-  time. A to-do can carry `after`, the series id of the block it follows. No
-  `after` places it before the first block. A kept item `id` keeps its
-  `after`. The op cannot set `after`.
+  time. A to-do can carry `after`, the series id of the task it follows. No
+  `after` places it before the first task. The `checklist` op sets `after`
+  (a task of the group) or `null` (first). A kept item `id` with no `after`
+  keeps its anchor.
 - **Write steps directly** with the checklist op. The in-app AI breakdown
   (`/microtasks`) is not necessary.
 
