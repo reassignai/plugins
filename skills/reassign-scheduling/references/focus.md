@@ -66,6 +66,6 @@ events. Set the rhythm on the one block instead of separate buffer events.
 - After the recorded end, a finished group is not live. `pause` and `skip_break`
   do not apply, and a start of another event does not cut it.
 - In the app, Start now on a group moves the group with its tasks as one set.
-  An MCP `update` or `shift` moves only the group. A task that
-  cannot move keeps its time.
+  A task that cannot move keeps its time. An MCP `update` or `shift` moves
+  only the group.
 - MCP has no op to start or finish a session. Point the user to the app.

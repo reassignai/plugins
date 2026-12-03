@@ -229,7 +229,8 @@ takes no time. A group stays on the dial only: it has no calendar link,
   Two blocking tasks of one group that overlap clash. The hint of a refusal
   names the other blocking event.
 - **A blocking event that partly overlaps a group.** It crosses the group
-  edge, so it is refused. A `non_blocking` event can cross the edge. The group does not extend by itself. Ask the user whether to
+  edge, so it is refused. A `non_blocking` event can cross the edge, and
+  its row gets a note. The group does not extend by itself. Ask the user whether to
   extend the group for that day. With a yes, update the group's `start` or
   `end` with `write_events`, then add the event. For a repeating group,
   update the occurrence id (`<seriesId>@YYYY-MM-DD`). The group cannot grow

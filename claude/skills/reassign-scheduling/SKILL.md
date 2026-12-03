@@ -11,7 +11,7 @@ description: >-
   changing times. Requires the Reassign MCP; not for diagnosis or treatment.
 license: Apache-2.0
 metadata:
-  version: "1.27.5"
+  version: "1.27.6"
   author: Pogled Naprej d.o.o.
   category: productivity
 ---
@@ -143,7 +143,7 @@ An empty group takes none.
   tasks of each group. Never count a group span. `freeSlots` treats a group
   span as busy.
 - **Add to a group.** An event that fits inside a group is its task and
-  keeps its kind. A blocking one-off event that joins this way gets a row note
+  keeps its kind. A blocking one-off event that is not sleep gets a row note
   on `write_events` create and `manage_inbox` `schedule`. A group does not
   clash with a task inside it. Two blocking tasks that overlap clash. A
   blocking event that partly overlaps a group is refused. Ask the user whether to
