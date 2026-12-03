@@ -92,7 +92,7 @@ The rules below are provider-agnostic. Task apps share these behaviors:
   schedule in TickTick. Completed TickTick history cannot change the current
   task.
 - **Linear limits.** A task delete moves a Linear issue to the Linear trash
-  (SKILL.md §Backlog). A team can map
+  (references/backlog.md). A team can map
   estimate points to hours. The user sets this in the app, and the Inbox
   duration then follows the estimate. `get_schedule` does not show it.
 
@@ -133,6 +133,24 @@ as events. The three calendars are Sleep, Workouts, and Mindful.
 - **Show on dial.** The user can turn off "Show on dial" for a health
   calendar. The day sync then paints no events from that calendar. A night
   that is not on the dial is thus not proof that no record exists.
+- **AI share (`healthAiShare`).** Reassign treats this MCP connection as a
+  third-party AI client. The user's `healthAiShare` opt-in sets which health
+  data the tools return. It is off by default. Only the user can change it,
+  in the Reassign app. No MCP tool changes it.
+  - **Off.** The results leave out each health event. This applies to the
+    `get_schedule` days, the load, `freeSlots`, the Day insights `checks`,
+    `find_event`, `show_day`, and the `energy` report. A write op that names a
+    health event gets `not_found`. A `clear` skips health events.
+  - **Off, on the user's own block.** The result removes the actual times that
+    a health source wrote (reflection.md §Health actual times).
+  - **On.** A health event shows its type as its `name` (Sleep, Workout,
+    Mindful, or Health) and its span. The result removes its `notes`,
+    `checklist`, reflect status, and actual times.
+  - **Moments.** A health moment entry never shows, also with the opt-in.
+  - **What to tell the user.** A day with no health events is not proof that
+    no record exists. A free slot can cover a hidden health event. Do not say
+    that a night or a workout is missing. Say that the health data is not
+    shared with AI, and that the user can share it in the app.
 - **Score.** A health event that is not `reference` counts in the day adherence,
   like any other event. An unmarked one counts as kept.
 - **Past days change.** A health record paints yesterday, today, or a day in the
@@ -162,16 +180,93 @@ to both: it decides whether an event *occupies time*.
   `calendarId: null` (unlink) can change the kind, because the event is local
   after the op. This also works on a `readOnly` all-day event. The exception
   does not apply to an event that reads `allDaySpan` (§All-day events).
-- `loadByArea`/`loadByActivityType`/`loadByProject` and the free-slot math
-  do not count non-blocking minutes. When present, those minutes show
+- `loadByArea`/`loadByActivityType`/`loadByProject` count the blocking events
+  that are not groups, plus the tasks of groups. The free-slot math does not
+  count other non-blocking minutes. When present, those minutes show
   separately as `nonBlockingLoadByArea` / `nonBlockingLoadByActivityType`
-  (there is no `nonBlockingLoadByProject`). So "where did my time go" still
+  (there is no `nonBlockingLoadByProject`). These two fields leave out the
+  tasks of groups, so no minute counts twice. So "where did my time go" still
   accounts for a day with a long fast, and those bands do not block work.
 - **reference** is see-only: never move or delete it unless the user
   explicitly asks. It takes no time, so work may go over it. Treat it as
   information, not a commitment.
-- Busy time, load, "overbooked" and clashes count blocking events only. A
-  `non_blocking` or `reference` event never adds time and never clashes.
+- Busy time, load and "overbooked" count the blocking events that are not
+  groups, plus the tasks of groups (§Groups and time shields). A `reference`
+  event, or a `non_blocking` event that is not a group task, never adds time
+  and never clashes.
+
+## Groups and time shields
+
+A group is a timed blocking event with `isGroup: true`. It is only a layer, and a
+reservation in time, not time spent. Its span takes no time. An empty group
+takes no time. A group stays on the dial only: it has no calendar link,
+`calendarId` or `mirrorCalendarIds`.
+
+| Field | Where | Meaning |
+|---|---|---|
+| `isGroup` | every event | `true` = a group |
+| `taskIds` | `get_schedule` day event | the tasks: the timed events fully inside the group, by start. A `reference` event, a health record, an all-day event and a group are never a task |
+| `groupId` | `get_schedule` day event | the group of a task, else `null` |
+| `overMinutes` | `get_schedule` day event | the task time past the end of the group |
+| `accepts` | every event | the time shield: `{areaIds, activityTypeIds}`; `null` or an empty list accepts any |
+
+- **Busy time.** For "how busy am I", load and "overbooked", count the
+  blocking events that are not groups, plus the tasks of each group. Never
+  count the span of a group. The tasks are the real time, also a
+  `non_blocking` task. `loadBy*` count this way. `freeSlots` still treats a
+  group span as busy for a new blocking event.
+- **A task keeps its kind.** A group never changes the kind of a task: not
+  when the task joins, and not when the group goes away.
+- **Layer only.** A group has no area, activity type, or project. A
+  `write_events` create or update that sets one on a group fails with
+  `validation`. An update that makes an event a group clears its area,
+  activity type, project, and energy role.
+- **A new event inside a group.** A new event that fits fully inside a group
+  becomes one of its tasks. `write_events` create and `manage_inbox`
+  `schedule` both do this. For a blocking one-off event that is not sleep,
+  the row has a note. A `non_blocking` event or a series gets no note.
+- **Clashes.** A group does not clash with a blocking event fully inside it.
+  Two blocking tasks of one group that overlap clash. The hint of a refusal
+  names the other blocking event.
+- **A blocking event that partly overlaps a group.** It crosses the group
+  edge, so it is refused. A `non_blocking` event can cross the edge, and
+  its row gets a note. The group does not extend by itself. Ask the user whether to
+  extend the group for that day. With a yes, update the group's `start` or
+  `end` with `write_events`, then add the event. For a repeating group,
+  update the occurrence id (`<seriesId>@YYYY-MM-DD`). The group cannot grow
+  over another group or a blocking event, or past 24 hours. Otherwise offer
+  another time.
+- **Move a group.** An `update` or `shift` of a group moves only the group.
+  Shift its tasks too, in the same batch.
+- **Time shield.** `accepts` lists the areas and activity types that belong
+  in the group. When an event does not fit, warn the user. Say what fits
+  ("Deep focus is for Work; Gym is Health"). Offer another time or another
+  area. Never put a misfit in a group in silence.
+- **The misfit warning.** A misfit write still lands. The echo has
+  `warnings:["group_misfit"]`, and the day `checks` show the misfit. Repeat
+  the warning to the user. `left_group` marks a write that took a task out of
+  its group.
+- **Write notes.** A `write_events` result row or a `manage_inbox` `schedule`
+  row can have `notes`. A note says that an event is now a task of a group,
+  that it partly overlaps a group, or that it is a time shield misfit. Tell
+  the user each note.
+- **Order.** The order of tasks in a group is their start time. To reorder,
+  re-time the tasks.
+- **To-dos.** The `checklist` of a group holds its to-dos. They take no time.
+  An item can carry `after`, the series id of the task it follows. No `after`
+  places it before the first task. On the `checklist` op, `after` sets the
+  anchor and `null` puts the to-do first. A kept item `id` with no `after`
+  keeps its anchor. `after` must name a task of the group, else the row
+  fails with `validation`. `after` on an event that is not a group fails too.
+- **Reflect.** A group takes no `reflect` mark (`validation`). Mark its
+  tasks. The `review_day` warning about unmarked events skips groups.
+- **Ungroup.** `write_events` `update` with `isGroup: false` turns the group
+  off and keeps the event. Its to-dos stay as plain steps. A `delete_events`
+  delete of the whole group removes the event. Neither changes a task. A
+  blocking task can then overlap the event that stays. `isGroup` and
+  `accepts` belong to the whole series.
+- **Sync.** A group never syncs to a calendar. A create or update with
+  `isGroup: true` and a `calendarId` or `mirrorCalendarIds` is refused.
 
 ## All-day events
 
@@ -228,7 +323,7 @@ check each source's `status` before describing sync as active. Shape:
   target. This rule also applies to the home rule of series copies
   (§Calendar targets).
   It is also the default Source of a new Inbox item: a task list default
-  creates each new capture as a task (SKILL.md §Inbox Source). A project
+  creates each new capture as a task (references/backlog.md §Inbox Source). A project
   default list ("New tasks go to") wins over `defaultCalendarId` for an item
   with that `projectId`. get_schedule does not show a project default list.
 - `sources[]` — one per connected account: `provider`, `status`

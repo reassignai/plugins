@@ -94,6 +94,8 @@ today's reflection through MCP.
   `changed` and `added` never touch the task. Task links are always one-offs,
   so this only applies to single events. Nothing extra to call — reflect as
   usual (see references/calendars.md §Providers).
+- **Groups.** A group takes no mark: a `reflect` op on a group fails with
+  `validation`. Mark its tasks (calendars.md §Groups and time shields).
 - **No conflict check.** A reflect op records the past; it never claims a slot,
   so it won't conflict with anything.
 - **A `kept` can arrive without you.** For up to 30 minutes past a block's end,
@@ -112,6 +114,8 @@ planned block that matches a sleep, workout, or mindful record.
 - The event reads as `reflect {status:"changed", actualStart, actualEnd}`. The
   read does not show if the user or a health source wrote the times. So do not
   say that the user reported them.
+- Without the `healthAiShare` opt-in, the read removes these times
+  (calendars.md §Health sources).
 - A user mark or a hand edit wins. A confirmed day gets no health write.
 - On a recurring series, the write forks that occurrence. A series that a
   calendar owns gets no write.
@@ -177,7 +181,7 @@ failures happen at the MCP gate (see references/limits.md).
    references/workflows.md §Weekly review).
 5. **Carry the leftovers.** For a block that was skipped, or whose checklist is
    only partly ticked, `capture` its **unticked steps** as a new parked block's
-   `checklist` (SKILL.md §Backlog). Use `capture`, not `park`: by this point the
+   `checklist` (references/backlog.md). Use `capture`, not `park`: by this point the
    block carries a reflect status, and `park` refuses a reviewed event — so
    parking the whole block is only an option *before* step 2, and only when a
    health source did not write actual times. Reflection

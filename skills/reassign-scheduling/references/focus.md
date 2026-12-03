@@ -60,3 +60,12 @@ events. Set the rhythm on the one block instead of separate buffer events.
   account; MCP writes explicit `{focusMin, breakMin}` on events and has no tool
   for managing those saved presets. See adhd-methods.md §Pomodoro.
 
+## Groups in focus
+
+- A Finish on a group keeps its planned span. Its later tasks stay its tasks.
+- After the recorded end, a finished group is not live. `pause` and `skip_break`
+  do not apply, and a start of another event does not cut it.
+- In the app, Start now on a group moves the group with its tasks as one set.
+  A task that cannot move keeps its time. An MCP `update` or `shift` moves
+  only the group.
+- MCP has no op to start or finish a session. Point the user to the app.
