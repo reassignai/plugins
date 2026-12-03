@@ -223,12 +223,13 @@ takes no time. A group stays on the dial only: it has no calendar link,
   activity type, project, and energy role.
 - **A new event inside a group.** A new event that fits fully inside a group
   becomes one of its tasks. `write_events` create and `manage_inbox`
-  `schedule` both do this. The row has a note.
+  `schedule` both do this. For a blocking one-off event that is not sleep,
+  the row has a note. A `non_blocking` event or a series gets no note.
 - **Clashes.** A group does not clash with a blocking event fully inside it.
   Two blocking tasks of one group that overlap clash. The hint of a refusal
   names the other blocking event.
-- **A new event that partly overlaps a group.** It crosses the group edge, so
-  it is refused. The group does not extend by itself. Ask the user whether to
+- **A blocking event that partly overlaps a group.** It crosses the group
+  edge, so it is refused. A `non_blocking` event can cross the edge. The group does not extend by itself. Ask the user whether to
   extend the group for that day. With a yes, update the group's `start` or
   `end` with `write_events`, then add the event. For a repeating group,
   update the occurrence id (`<seriesId>@YYYY-MM-DD`). The group cannot grow
@@ -321,7 +322,7 @@ check each source's `status` before describing sync as active. Shape:
   target. This rule also applies to the home rule of series copies
   (§Calendar targets).
   It is also the default Source of a new Inbox item: a task list default
-  creates each new capture as a task (SKILL.md §Inbox Source). A project
+  creates each new capture as a task (references/backlog.md §Inbox Source). A project
   default list ("New tasks go to") wins over `defaultCalendarId` for an item
   with that `projectId`. get_schedule does not show a project default list.
 - `sources[]` — one per connected account: `provider`, `status`

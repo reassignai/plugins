@@ -94,6 +94,8 @@ today's reflection through MCP.
   `changed` and `added` never touch the task. Task links are always one-offs,
   so this only applies to single events. Nothing extra to call — reflect as
   usual (see references/calendars.md §Providers).
+- **Groups.** A group takes no mark: a `reflect` op on a group fails with
+  `validation`. Mark its tasks (calendars.md §Groups and time shields).
 - **No conflict check.** A reflect op records the past; it never claims a slot,
   so it won't conflict with anything.
 - **A `kept` can arrive without you.** For up to 30 minutes past a block's end,

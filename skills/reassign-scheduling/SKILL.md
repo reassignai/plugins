@@ -11,7 +11,7 @@ description: >-
   changing times. Requires the Reassign MCP; not for diagnosis or treatment.
 license: Apache-2.0
 metadata:
-  version: "1.27.4"
+  version: "1.27.5"
   author: Pogled Naprej d.o.o.
   category: productivity
 ---
@@ -142,10 +142,11 @@ An empty group takes none.
 - **Busy time.** Count the blocking events that are not groups, plus the
   tasks of each group. Never count a group span. `freeSlots` treats a group
   span as busy.
-- **Add to a group.** An event that fits inside a group joins it as a task
-  and keeps its kind. This holds for `write_events` create and `manage_inbox`
-  `schedule`. A group does not clash with a task inside it. Two blocking tasks
-  that overlap clash. A partial overlap is refused. Ask the user whether to
+- **Add to a group.** An event that fits inside a group is its task and
+  keeps its kind. A blocking one-off event that joins this way gets a row note
+  on `write_events` create and `manage_inbox` `schedule`. A group does not
+  clash with a task inside it. Two blocking tasks that overlap clash. A
+  blocking event that partly overlaps a group is refused. Ask the user whether to
   extend the group for that day. Update the group first, then add the event.
 - **Layer only.** A group has no area, activity type, or project
   (`validation`). A move of a group moves only the group: shift its tasks in
@@ -292,7 +293,7 @@ essentials:
 - **Health data and AI.** Without the user's `healthAiShare` opt-in, the
   results leave out each health event. They also leave out the actual times
   that a health source wrote. With the opt-in, a health event shows only its
-  type (Sleep, Workout, Mindful) and its span. A missing night is thus not
+  type (Sleep, Workout, Mindful, or Health) and its span. A missing night is thus not
   proof that the user did not sleep. Only the user can turn on the opt-in, in
   the app (references/calendars.md §Health sources).
 
@@ -364,8 +365,11 @@ under a day instead of Someday. `manage_inbox` is the write surface.
 - **Read.** Use `get_schedule` with `includeBacklog:true`. `backlogCount` is the
   tray total. There is no `overdue` flag: compare the planned day with `now`.
 - **Place a block.** Use `manage_inbox` `schedule`. A blocking one-off block
-  that fits inside a group joins it as a task. A partial overlap is refused.
+  that fits inside a group joins it as a task. A blocking block that partly
+  overlaps a group is refused.
 - **Carry work forward.** `park` a skipped block *before* you mark the day.
+  After a mark, or when a health source wrote actual times, `capture` a new
+  block.
 - Read references/backlog.md for filters, ops, sources, and planning rules.
 
 ## Moments (trackers)
@@ -476,7 +480,7 @@ Manage projects with `manage_categories` (references/taxonomy.md §Projects).
    in the trough.
 3. If `backlogCount > 0`, offer a parked block before new work. Offer the
    blocks planned for the slot's day first, then use the order of
-   §Planning with backlog.
+   references/backlog.md §Planning with backlog.
 4. Place an authorized new block with `write_events` `create`, using the
    chosen `start` and `end`. Use a `manage_inbox` `schedule` op for a parked
    block. If the user still needs to choose, offer the slot before writing.

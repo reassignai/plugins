@@ -216,14 +216,14 @@ may carry a planned day or window — see references/backlog.md.
    intention out in pieces ("call the garage, get a quote, book it in"), that is
    one block with a `checklist`, not three parked blocks — and the
    steps ride along when it's later placed. Capturing something the user found
-   on a **page** is the one case that takes `sourceUrl` and `enrich` (SKILL.md
+   on a **page** is the one case that takes `sourceUrl` and `enrich` (references/backlog.md
    §Captured from a page): give the address so they get a clickable source chip,
    and let `enrich` name it, since a paragraph of page text is not an intention.
    Neither field belongs on a task they simply told you about. A raw dump
    (pasted notes, a dictation transcript) → one `capture_text` op, and let
    Reassign split it (references/backlog.md). Do not send it for tasks that you
    already named with the user. When the user names a task list ("put it in
-   Todoist Work"), send its `calendarId` (SKILL.md §Inbox Source).
+   Todoist Work"), send its `calendarId` (references/backlog.md §Inbox Source).
 2. **Plan the day from the tray.** Read `get_schedule` with
    `includeBacklog:true`; follow `nextBacklogOffset` with the same filters for
    a complete sweep. Items carry their planned day/window; an item whose window

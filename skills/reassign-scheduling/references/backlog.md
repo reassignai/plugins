@@ -67,7 +67,10 @@ active-trial/subscription access as the rest of MCP.
     and lift it off the tray. The new event takes the item's `kind`,
     `projectId`, and `priority`. It obeys the event rules: a span of 5 minutes
     to 168 hours, and an overlap with a blocking event fails with `conflict`
-    plus `nearestSlots`. An earlier `park` in the same call frees its time.
+    plus `nearestSlots`. A blocking one-off block fully inside a group joins
+    it as a task, with a row note. A blocking block that partly overlaps a
+    group is refused (calendars.md §Groups and time shields). An earlier
+    `park` in the same call frees its time.
   - `park` — **move** a dial event (`id`) back into the tray; the item keeps the
     event's `kind`, `projectId`, and `priority`. Works only on a native or
     owned-calendar one-off that has not been reviewed; a recurring, sleep,
