@@ -31,11 +31,11 @@ event edits, `delete_events` for removals, and
    dates. Keep the user's wording unless asked to organize or clarify it.
 2. Read existing items before merging or replacing them. For a large Inbox,
    process pages internally but present a small group at a time. Do not declare
-   a complete triage while `nextBacklogOffset` still points to unread items.
+   a complete triage while `nextInboxOffset` still points to unread items.
 3. Separate actionable work, ideas for later, and work waiting on someone or
    something. MCP has projects: get_schedule `projects`, manage_categories
    `projects` ops, and `projectId`/`priority` on manage_inbox and write_events.
-   Filter the Inbox with `backlogProjectId`/`backlogMinPriority`. MCP has no
+   Filter the Inbox with `inboxProjectId`/`inboxMinPriority`. MCP has no
    dependency or status tool: use notes for a dependency or a reason to wait.
    A planned date can show a follow-up intention. Do not call it an
    automatic reminder.
@@ -199,9 +199,9 @@ See references/calendars.md for the full surface. The flow:
 
 The tray holds *un-timed*
 intentions; the write surface is `manage_inbox`, the read path is
-`get_schedule` (`backlogCount` → `includeBacklog:true`, optionally filtered by
-`backlogPlannedOn`, `backlogProjectId` (an id, or `"none"`), and
-`backlogMinPriority` (0–4)). Search by name with `find_event {query}` and read
+`get_schedule` (`inboxCount` → `includeInbox:true`, optionally filtered by
+`inboxPlannedOn`, `inboxProjectId` (an id, or `"none"`), and
+`inboxMinPriority` (0–4)). Search by name with `find_event {query}` and read
 its `inbox` results (context.md §Find events and Inbox items). A parked block
 may carry a planned day or window — see SKILL.md §Backlog.
 
@@ -225,7 +225,7 @@ may carry a planned day or window — see SKILL.md §Backlog.
    already named with the user. When the user names a task list ("put it in
    Todoist Work"), send its `calendarId` (SKILL.md §Inbox Source).
 2. **Plan the day from the tray.** Read `get_schedule` with
-   `includeBacklog:true`; follow `nextBacklogOffset` with the same filters for
+   `includeInbox:true`; follow `nextInboxOffset` with the same filters for
    a complete sweep. Items carry their planned day/window; an item whose window
    ended before today is overdue. Match parked blocks to `freeSlots` —
    inspect planned-for-that-day and overdue blocks, then prioritize by actual
@@ -254,7 +254,7 @@ may carry a planned day or window — see SKILL.md §Backlog.
    window — offer to place it, re-plan it, or return it to Someday per
    SKILL.md §Backlog (a recurring task's date is provider-owned;
    see references/calendars.md).
-5. **Prune.** Drop a dead intention with `remove`; edit one in place with
+5. **Prune.** Drop a dead intention with `delete`; edit one in place with
    `update`. Surface an `undoToken` when returned (references/limits.md).
 
 ## Breaking a block into microtasks

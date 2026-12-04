@@ -42,7 +42,7 @@ A `discard` of a day with nothing recorded returns `noop:true`, empty
 | `conflict` | the requested time is taken, a category name or an id is already in use, a project delete hits a task list or Linear project that feeds it, or a short busy state blocks the write | time: choose another slot. Name: reuse the id from the message, or pick another name; a project clash has no id, so find it in get_schedule `projects`. Fed project: offer archive instead. Busy state: retry once |
 | `not_found` | the referenced event, item, area, activity type, project, day, or token does not exist; a new link names an archived project; a split `linkId` or a `publishCalendarId` list does not feed the project; or a relink `linkId` is not a Linear project | re-read and resolve the target. `No live project with id "<id>".`: re-read `projects`, or ask the user to restore the project (`archived:false`, taxonomy.md §Projects) |
 | `stale` | an `undo_changes` token whose rows changed again after the write; or an undo that would bring back a focus session while another session is live | the undo changed nothing; tell the user. Do not retry a token whose rows changed. For a live session, the token stays active: the user finishes that session, then you undo again |
-| `validation` | arguments are invalid, contradictory, or use an old field name or format; or a category delete with live links omits `reassignTo` | correct them. For a category delete, use the user's reassignment choice or ask if it is missing (taxonomy.md §Deleting safely) |
+| `validation` | arguments are invalid, contradictory, or use an old field name or format; or a category delete with live links omits `reassignToId` | correct them. For a category delete, use the user's reassignment choice or ask if it is missing (taxonomy.md §Deleting safely) |
 | `rate_limited` | an abuse/request budget was exceeded | keep the draft and wait as directed |
 | `internal` | a backend operation failed | inspect the result before a bounded retry |
 
@@ -149,10 +149,16 @@ an already authorized write. It still needs the connection's `events:write` scop
 ### Retry after an uncertain result
 
 For an uncertain write outcome, read the affected schedule or Inbox before
-retrying. Do not blindly repeat creates. `write_events` has no `requestId`
-replay field. For feedback, preserve `submissionId` and content. A limited
-retry is appropriate for a transient failure; if it fails again, keep the
-intended change/draft and explain the blocker instead of looping.
+retrying. Do not blindly repeat creates. A `write_events` `create` takes an
+optional `requestId` (at most 128 characters). A retry with the same
+`requestId` and the same op within 60 seconds returns the first event and
+writes nothing. A changed op, or an event that was undone or deleted, makes a
+new create. Give each `create` its own `requestId`: one key on two creates of
+a batch is `validation`. When a concurrent call holds the key, the op fails
+with `conflict`; send the call again to read its result. For feedback,
+preserve `requestId` and content. A limited retry is appropriate for a
+transient failure; if it fails again, keep the intended change/draft and
+explain the blocker instead of looping.
 
 ## Undo
 

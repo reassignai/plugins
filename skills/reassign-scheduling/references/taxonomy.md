@@ -26,7 +26,7 @@ of my life," pattern answers "what mode of work."
 array of max 50 ops (projects: §Projects):
 
 - Area: `{op:"create", name, color?}` / `{op:"update", id, name?, color?,
-  order?}` / `{op:"delete", id, reassignTo?: id | null}`. Omit `color` to let
+  order?}` / `{op:"delete", id, reassignToId?: id | null}`. Omit `color` to let
   Reassign auto-pick.
 - Activity type: same shape but `pattern` instead of `color`.
 
@@ -39,8 +39,8 @@ or update row is the `created`/`updated` object `{id, name, color | pattern}`.
 A delete row lists `deletedIds`. The first id is the id that you sent. When a
 shared default has a user copy, a delete of either one lists both ids
 (§Deleting safely).
-When `reassignTo` is an id, the row also has `movedEvents`, the number of moved
-events. A `create` or a rename into a name that an entry of the same kind
+When `reassignToId` is an id, the row also has `movedEvents`, the number of
+moved events. A `create` or a rename into a name that an entry of the same kind
 already has fails with `conflict`. The match ignores case, accents, and extra
 spaces. The message gives the id of the existing entry: reuse it, or pick a
 different name. A project name has a different rule (§Projects).
@@ -85,7 +85,7 @@ the response rather than assuming it's unchanged. The fork also takes the
 links of the user's events, Inbox items, trackers, and (for an area) projects.
 A write that still sends the global id in `areaId` or `activityTypeId` links
 to the fork of the user.
-This applies to `write_events`, `manage_inbox`, and `reassignTo`.
+This applies to `write_events`, `manage_inbox`, and `reassignToId`.
 
 ## Deleting safely
 
@@ -95,17 +95,17 @@ only. A hidden entry is not in the `areas` and `activityTypes` of
 `get_schedule`. An event write that names it fails with `not_found`.
 
 If a live event, an Inbox item, an active tracker, a calendar default, or (for
-an area) a live project uses the entry, a delete without `reassignTo` fails
+an area) a live project uses the entry, a delete without `reassignToId` fails
 with `validation`. The error
 has `usage` (`{events, inboxItems, trackers, calendars, projects?}`) and
 `reassignTargets` (`[{id, name}]`). For a shared default or its copy, the counts
 cover both ids; deleted events and archived trackers are excluded. An archived
 project does not count in `projects`. Show the counts and ask where the items
-go if the user has not already specified that choice. `reassignTo: "<id>"`
-moves the links (and the projects of an area), and `reassignTo: null` clears
+go if the user has not already specified that choice. `reassignToId: "<id>"`
+moves the links (and the projects of an area), and `reassignToId: null` clears
 them (the projects then have no area).
 Include the user's choice in the first delete when it is already known.
-An entry with no live links needs no `reassignTo`.
+An entry with no live links needs no `reassignToId`.
 
 When an undo receipt is recorded, its `undoToken` (30-minute window) reverses
 the whole call (references/limits.md). The undo brings back the entry or the
@@ -115,7 +115,7 @@ Surface the `undoToken`.
 ## Projects
 
 A project is a named goal, optionally under one area. It has no colour (the
-dial uses the area colour), no shared default, no fork, and no `reassignTo`.
+dial uses the area colour), no shared default, no fork, and no `reassignToId`.
 Link an event or an Inbox item with `projectId` on write_events or manage_inbox.
 Find the ids in the get_schedule `projects` lookup.
 

@@ -56,8 +56,8 @@ see references/workflows.md. Use references/adhd-methods.md selectively.
   one day.
   Optional `minDuration` (integer minutes, 1–1440) filters only `freeSlots`;
   it leaves events visible and does not book or resize a slot.
-  It also reports `backlogCount` (parked, un-timed blocks); set
-  `includeBacklog:true` for the items, then `backlogPlannedOn` for the blocks
+  It also reports `inboxCount` (parked, un-timed blocks); set
+  `includeInbox:true` for the items, then `inboxPlannedOn` for the blocks
   planned for a day (see §Backlog). Use `find_event {query}` to search events
   and Inbox items by name.
   On a later read in the same task, `includeLookups:false` leaves out `areas`,
@@ -315,28 +315,28 @@ without a time yet ("wash the car", "call the dentist"). An optional
 groups the untimed block under a day instead of Someday. Inbox uses the same
 active-trial/subscription access as the rest of MCP.
 
-- **Read** through `get_schedule`: `backlogCount` is the true tray total (absent
-  for an empty tray). `includeBacklog:true` gives items, top first, 50 a page.
+- **Read** through `get_schedule`: `inboxCount` is the true tray total (absent
+  for an empty tray). `includeInbox:true` gives items, top first, 50 a page.
   Each item is `{id, name, kind, areaId, activityTypeId, projectId, priority}`
   (§Projects and priority), plus `notes`, `sourceUrl`, `durationMinutes`,
   `plannedDate`, `plannedUntil`, and `checklist` when set. There is no
   `overdue` flag: compare the end of the planned day/window with `now`
   yourself. Use `find_event {query}` for name search; it has no project or
   priority filter (references/context.md). `manage_inbox` is the write surface.
-- **Filters.** These filters need `includeBacklog:true` (else `validation`).
+- **Filters.** These filters need `includeInbox:true` (else `validation`).
   You can use them together:
-  - `backlogPlannedOn` (ISO date) keeps the blocks whose planned day or window
+  - `inboxPlannedOn` (ISO date) keeps the blocks whose planned day or window
     covers that day.
-  - `backlogProjectId` keeps one project id, or `"none"` for no project. An
+  - `inboxProjectId` keeps one project id, or `"none"` for no project. An
     unknown id matches nothing and gives no error.
-  - `backlogMinPriority` (0–4) keeps `priority` >= the value.
+  - `inboxMinPriority` (0–4) keeps `priority` >= the value.
 
   An **overdue block never matches a today/future filter** (its window has
   passed); use an unfiltered read when looking for overdue work.
-- **Pagination.** Item reads return `nextBacklogOffset` (null when complete),
-  and `backlogMatchedCount` only when a filter is set (a
-  `backlogMinPriority: 0` filter also counts as set). Follow a non-null offset
-  with `backlogOffset` and the same filters until the requested scope is
+- **Pagination.** Item reads return `nextInboxOffset` (null when complete),
+  and `inboxMatchedCount` only when a filter is set (an
+  `inboxMinPriority: 0` filter also counts as set). Follow a non-null offset
+  with `inboxOffset` and the same filters until the requested scope is
   covered; the first page is not the whole Inbox. After a tray write, restart
   pagination because its order may change.
 - **Write** through `manage_inbox` (`ops`, ≤50, atomic by
@@ -369,7 +369,7 @@ active-trial/subscription access as the rest of MCP.
     date or window back; a recurring task's date is provider-owned and refused
     with `read_only` (the user changes it in that app — references/calendars.md).
     `sourceUrl: null` clears a stale link off a block the user is keeping.
-  - `remove` — delete one by `id`. On a task-linked block it completes the
+  - `delete` — delete one by `id`. On a task-linked block it completes the
     task in its app.
   - `schedule` — **place** a parked block (`id`) on the dial at `start` (a
     local datetime; its `durationMinutes` sizes it; set `recurrence` to repeat)
@@ -395,7 +395,7 @@ active-trial/subscription access as the rest of MCP.
   the ticked steps, but the item read does not show them. A later `schedule`
   as a one-off event gives them back. The checklist of a Microsoft To Do Inbox
   item syncs both ways with the task in To Do.
-- **Delete a task.** `mode: "delete"` on a `manage_inbox` `remove`, or on a
+- **Delete a task.** `mode: "delete"` on a `manage_inbox` `delete`, or on a
   `delete_events` `delete`, also deletes the linked task in its app for good.
   A Linear issue goes to the Linear trash. Send it only when the user asks to
   delete the task itself, not only the block. The `delete` takes the bare id,
@@ -458,16 +458,16 @@ Treat the tray as a first-class part of the plan, not a side list:
   step, not a failure. For a day but no time ("sometime Friday"), capture with
   a `plannedDate` (or window); do not invent a start time.
 - **Plan-the-day pulls from the tray — planned-for-today first.** For free
-  slots or "plan my day", read `includeBacklog:true` and follow pagination.
+  slots or "plan my day", read `includeInbox:true` and follow pagination.
   Offer blocks planned for today and overdue ones first, then by `priority`,
   importance, dependencies, and fit, with area/type + energy (demanding work →
   a peak; admin → the dip). Propose, then use a `manage_inbox` `schedule` op.
-  Keep `backlogPlannedOn` for the direct question ("what did I plan for
+  Keep `inboxPlannedOn` for the direct question ("what did I plan for
   Friday?").
 - **Surface overdue intentions.** A block whose `plannedUntil` (or
   `plannedDate`, without a window) is before today slipped past its window.
   Check that it still matters, then offer to place it today, re-plan it
-  (`update`), send it to Someday (`plannedDate: null`), or `remove` it.
+  (`update`), send it to Someday (`plannedDate: null`), or `delete` it.
 - **Review sweeps leftovers back.** Offer to `park` a skipped or unfinished
   block; do not drop it. `park` refuses an event that has a reflect status, so
   park it *before* you mark the day, or `capture` a fresh block after. A health
@@ -578,7 +578,7 @@ Manage projects with `manage_categories` (references/taxonomy.md §Projects).
    availability; there is no separate free-slot tool.
 2. Place demanding work in the user's stated peak window and admin/shallow work
    in the trough.
-3. If `backlogCount > 0`, offer a parked block before new work. Offer the
+3. If `inboxCount > 0`, offer a parked block before new work. Offer the
    blocks planned for the slot's day first, then use the order of
    §Planning with backlog.
 4. Place an authorized new block with `write_events` `create`, using the
@@ -650,9 +650,9 @@ Manage projects with `manage_categories` (references/taxonomy.md §Projects).
   `skippedMultiDay` and `notice` (references/calendars.md §All-day events).
 - Create areas, types, and projects with `manage_categories` before you
   reference them; un-timed blocks go through `manage_inbox` (§Backlog).
-  An area or type delete with live links needs `reassignTo` (id or `null`).
+  An area or type delete with live links needs `reassignToId` (id or `null`).
   Ask for the user's choice only if it is missing (references/taxonomy.md
-  §Deleting safely). A project delete takes no `reassignTo` and clears the
+  §Deleting safely). A project delete takes no `reassignToId` and clears the
   links (references/taxonomy.md §Projects).
 - `find_event {query}` searches both `events` and untimed `inbox` items.
   `ambiguous` describes event ties only; resolve multiple plausible Inbox
@@ -693,11 +693,11 @@ references/limits.md for subscription access and how to read a refusal.
 
 If a tool loops, needs a workaround, or the user hits a limitation in Reassign
 itself, collect the session's feedback into one `send_feedback` call:
-`{reports:[{kind:"bug"|"idea"|"other", message}], submissionId?}`. Use one
+`{reports:[{kind:"bug"|"idea"|"other", message}], requestId?}`. Use one
 concise item per issue, 1–10 reports per call, each message 1–4000 characters;
 avoid private schedule contents. The call sends one team email and returns `{}`
 on acceptance. The user gets at most one acknowledgment email per UTC day.
-Use an optional UUID `submissionId`; retry with the same UUID and identical
+Use an optional UUID `requestId`; retry with the same UUID and identical
 reports within 24 hours. A new submission needs a new UUID. On `rate_limited`,
 keep the draft and wait as directed. Retry a transient failure at most once;
 claim acceptance only after the tool confirms it (references/limits.md).
