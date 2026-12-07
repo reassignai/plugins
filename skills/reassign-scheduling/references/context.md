@@ -22,7 +22,7 @@ Use `find_event {query}` when you know a name but need an id. It returns
   the best match (including a renamed occurrence), then nearest to today on a
   tie. Copy its returned id when editing that occurrence.
 - **Inbox items** match when their name contains the query. They come in tray
-  order, up to 50 per page, with the same fields as `get_schedule.backlog`.
+  order, up to 50 per page, with the same fields as the `get_schedule` `inbox`.
   They have no `score`.
   `inboxMatchedCount` is the total number of matches. Follow a non-null
   `nextInboxOffset` as `inboxOffset`, keeping the query and filters, until the
@@ -31,8 +31,8 @@ Use `find_event {query}` when you know a name but need an id. It returns
 - **Filters have different scope.** `areaId` and `activityTypeId` filter both
   collections. `from`, `to`, and `timeOfDay` filter only events: an Inbox match
   may be planned for any day or have no planned date. For Inbox items planned
-  for a specific day, use `get_schedule` with `includeBacklog:true` and
-  `backlogPlannedOn`, or inspect the search results' planned dates yourself.
+  for a specific day, use `get_schedule` with `includeInbox:true` and
+  `inboxPlannedOn`, or inspect the search results' planned dates yourself.
 - **Choose the target.** `ambiguous:true` reports a tie between distinct events;
   two occurrences of one series are not ambiguous. It does not describe Inbox
   matches. Resolve multiple plausible items or an event/Inbox name collision
@@ -46,7 +46,7 @@ Use `find_event {query}` when you know a name but need an id. It returns
 
 Both reports are optional fields of `get_schedule`. Set `from` and `to` to
 the same ISO date. Use `includeWeather:true`, `includeEnergy:true`, or both.
-Each true flag on a multi-day range is an input validation failure. For a
+Each true flag on a multi-day range is a `validation` error. For a
 week plan, read the week's schedule, then request reports for individual days
 where they affect placement. `includeLookups:false` can keep those follow-up
 reads smaller.
@@ -101,9 +101,15 @@ when alertness affects placement or the user asks about their energy.
 - A read event can carry `energyRole` (output only). `"sleep"` marks a block
   that the energy model reads as sleep. With no `energyRole`, the model can
   still read a block as sleep from its name or its hours.
-- A connected health source also moves the forecast. A painted night counts as
-  sleep. HRV and resting heart rate can give a day-level readiness offset. The
-  report names no vital and no readiness driver. Do not infer a vital from it.
+- A connected health source also moves the forecast. A painted night counts
+  as sleep. HRV and resting heart rate can give a readiness offset. The
+  report names no vital and no readiness driver.
+- A third-party AI client is an OAuth client that is not a client-bound
+  Reassign app. It gets no Health vitals, no readiness offset, and no Health
+  moment entries. A Health block counts only when the user turns on
+  the Health sharing for AI setting in the app. The same
+  applies to Health-written actual sleep times on the user's own blocks. So
+  the report can differ from the in-app curve. Do not infer a vital from it.
 - The app can include a menstrual-cycle rhythm in its energy layer. That term
   is absent from MCP reports: cycle data stays out of AI surfaces. A difference
   from the in-app curve can be intentional. Never ask for, infer, or record

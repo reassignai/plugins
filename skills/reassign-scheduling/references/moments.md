@@ -20,11 +20,17 @@ need a `get_schedule` call first.
 
 - **`trackers[]`** is `{id, name, scale, unit?, ratingMin?, ratingMax?,
   target?, lastEntry?}`. `scale` is `tally`, `rating` or `quantity`.
-- **`lastEntry`** is `{id, time, value, note?}`. It is the most recent entry of
-  the tracker in all time, not only in the range. It is absent when the user
-  never logged the tracker. Read absence as "never logged", not as an error.
-- **`entries[]`** is `{id, trackerId, time, value, note?}` for the range, oldest
-  first. An empty list means no entry in the range.
+- **`lastEntry`** is `{id, time, value, note?, origin}`. It is the most recent
+  entry of the tracker in all time, not only in the range. It is absent when
+  no entry is visible to you. Read absence as "no entry", not as an error.
+- **`entries[]`** is `{id, trackerId, time, value, note?, origin}` for the
+  range, oldest first. An empty list means no visible entry in the range.
+- **`origin`** is `health` for an entry from a health source, else `reassign`.
+- **Health entries.** A third-party AI client is an OAuth client that is not a
+  client-bound Reassign app. It never gets an entry with `origin: "health"`.
+  This is also true when the user turns on the Health sharing for AI setting in the app. Its `lastEntry`
+  is the latest entry that is not from Health. So a count can be lower than
+  the app shows.
 - A `rating` tracker always has `ratingMin` and `ratingMax`.
 - `trackers` holds the trackers that the user can log against. An entry of an
   archived tracker stays in `entries`, so its `trackerId` can be absent from
@@ -36,7 +42,8 @@ need a `get_schedule` call first.
 
 - **"When did I last log X?"** Call `get_moments` with no range. Find the
   tracker by `name`. Give the `time` of its `lastEntry`, and the `value` when it
-  helps. Compare that time with `now` for "how long ago".
+  helps. Compare that time with `now` for "how long ago". With no
+  `lastEntry`, say that you see no entry; do not say "never".
 - **"How many today?" / "this week?"** Call `get_moments` with the range, and
   `trackerId` when you have it. Count or sum the `entries` yourself. Compare
   the result with `target` only when the tracker has one.
@@ -57,7 +64,8 @@ need a `get_schedule` call first.
 | `value` | Optional. Default: the default value of the tracker. A rating must be from `ratingMin` to `ratingMax`. |
 | `note` | Optional text, 1000 characters at most. |
 
-The result is `{created: {id, trackerId, time, value, note?}}`.
+The result is `{created: {id, trackerId, time, value, note?, origin}}`, with
+`origin: "reassign"`.
 
 - **Resolve first.** Call `get_moments` before `log_moment`, and take the
   `trackerId` from that read. Do not build an id and do not use a name as an id.

@@ -3,7 +3,7 @@
 ## Access is checked on every request
 
 The current plan is `trial`, `pro`, or `none`. An active trial or subscription
-allows MCP access, including recurrence, backlog, focus intervals, and
+allows MCP access, including recurrence, the Inbox, focus intervals, and
 microtasks. There are no free/guest feature tiers or plan-based date horizons.
 
 A grant can outlive subscription access. When the plan becomes `none`, no
@@ -40,9 +40,9 @@ A `discard` of a day with nothing recorded returns `noop:true`, empty
 | `scope` | the connection lacks this OAuth scope | reconnect with the needed permission |
 | `read_only` | the event or requested field is not writable here, including a recurring task's planned date/window, or a project change that a linked task cannot follow | use the calendar or task app that owns it; for a `revoked` source, the user reconnects it in the app. Relay the message: it names an unreadable calendar or an Apple source with no iPhone (the user opens the Reassign app on the iPhone). Health event: the user changes the record in the health app. Project move: relay the reason; it is not an access problem (calendars.md) |
 | `conflict` | the requested time is taken, a category name or an id is already in use, a project delete hits a task list or Linear project that feeds it, or a short busy state blocks the write | time: choose another slot. Name: reuse the id from the message, or pick another name; a project clash has no id, so find it in get_schedule `projects`. Fed project: offer archive instead. Busy state: retry once |
-| `not_found` | the referenced event, item, area, activity type, project, day, or token does not exist; a new link names an archived project; a split `linkId` or a `publishCalendarId` list does not feed the project; or a relink `linkId` is not a Linear project | re-read and resolve the target. `No live project with id "<id>".`: re-read `projects`, or ask the user to restore the project (`archived:false`, taxonomy.md §Projects) |
+| `not_found` | the referenced event, item, area, activity type, project, day, or token does not exist; a third-party AI client names, in a `write_events` or `delete_events` op, a Health event that it cannot see (the Health sharing for AI setting in the app is off); a new link names an archived project; a split `linkId` or a `publishCalendarId` list does not feed the project; or a relink `linkId` is not a Linear project | re-read and resolve the target. `No live project with id "<id>".`: re-read `projects`, or ask the user to restore the project (`archived:false`, taxonomy.md §Projects) |
 | `stale` | an `undo_changes` token whose rows changed again after the write; or an undo that would bring back a focus session while another session is live | the undo changed nothing; tell the user. Do not retry a token whose rows changed. For a live session, the token stays active: the user finishes that session, then you undo again |
-| `validation` | arguments are invalid, contradictory, or use an old field name or format; or a category delete with live links omits `reassignTo` | correct them. For a category delete, use the user's reassignment choice or ask if it is missing (taxonomy.md §Deleting safely) |
+| `validation` | arguments are invalid, contradictory, or use an old field name or format; or a category delete with live links omits `reassignToId` | correct them. For a category delete, use the user's reassignment choice or ask if it is missing (taxonomy.md §Deleting safely) |
 | `rate_limited` | an abuse/request budget was exceeded | keep the draft and wait as directed |
 | `internal` | a backend operation failed | inspect the result before a bounded retry |
 
@@ -59,9 +59,9 @@ the same denied call cannot fix account access, scopes, or ownership.
 ## Where the code lives
 
 - A batch row is `{index, status: "ok" | "error" | "skipped", result?, error?,
-  reason?, warnings?}`. A failed row has `error: {code, message, conflicts?,
-  nearestSlots?, issues?, feature?, conflictingRows?, conflictingRowsTruncated?,
-  usage?, reassignTargets?}`.
+  reason?, warnings?, notes?}`. A failed row has `error: {code, message,
+  conflicts?, nearestSlots?, issues?, feature?, conflictingRows?,
+  conflictingRowsTruncated?, usage?, reassignTargets?}`.
   A time `conflict` names each clash (the stored `id`, or
   `batchIndex` for a clash inside the same call) and offers `nearestSlots`.
 - A successful event-write row can carry `warnings:["classification_pending"]`
@@ -71,15 +71,29 @@ the same denied call cannot fix account access, scopes, or ownership.
   explicit non-null categories; manual choices stay protected (taxonomy.md).
   Re-read when those values matter; the warning does not promise a change or
   give a completion time.
+- An `ok` row can also carry the group warnings `group_misfit` and
+  `left_group`, and `notes` (plain lines for the user). The write landed.
+  See groups.md §Warnings.
 - A whole-tool failure uses `isError:true` and one text block. The text is
   the JSON envelope `{"error": {"code", "message", ...}}`, with optional
   diagnostics below, also for the prose tool `show_day`.
   `_meta["reassign/error"].code` repeats the code when the client exposes it.
-- Arguments that fail a tool's input schema never reach Reassign. The MCP SDK
-  refuses them as prose `Input validation error: ...`, with no code and no
-  `_meta`. Correct the arguments. For `get_schedule`, `includeWeather:true`
-  and `includeEnergy:true` each need `from` = `to`; `weatherLocation` needs
-  `includeWeather:true`.
+- Arguments that fail a tool's input schema get the same JSON envelope, with
+  code `validation` and `issues`. A bad op inside `ops` or a category array
+  is a `validation` row instead. An old `includeBacklog`, `backlog*` key, or
+  `reassignTo` gets a hint in the message that names the new key or tool.
+  Other old keys, such as `submissionId`, and old op names, such as Inbox
+  `remove`, get no hint. A
+  `write_events` op `delete` or `clear` gets "To remove events, use
+  delete_events." Correct the arguments. For `get_schedule`,
+  `includeWeather:true` and `includeEnergy:true` each need `from` = `to`;
+  `weatherLocation` needs `includeWeather:true`. A `to` before `from` fails
+  with "`to` must be on or after `from`.", and a range of more than 366 days
+  with "Range too wide (max 366 days)."
+- Schema caps: most id fields are 255 characters or less;
+  `mirrorCalendarIds` takes 20 ids or less, and `mirrorStyles` 20 keys or
+  less. A `find_event` `query` and a `weatherLocation` are 200 characters or
+  less.
 - A rejected batch (no op applied) is the second `isError:true` shape. Its
   text is `{"error": {"code", "message"}, "timezone"?, "results"}`, so the rows
   are still there. `error.code` is the code that the failed rows share, or
@@ -97,8 +111,7 @@ the same denied call cannot fix account access, scopes, or ownership.
   identifies that op. Top-level issues use paths relative to the body/query.
   `expected` names a known type or format, such as `uuid`, `YYYY-MM-DD`, or
   `YYYY-MM-DDTHH:MM`; semantic failures may omit it. Use these details to fix
-  the named input instead of retrying the same call. SDK-level schema errors
-  still use the prose response described above.
+  the named input instead of retrying the same call.
 - A caller-supplied `write_events` create `id` must be a UUID. Omit it for a
   server-generated UUID. Invalid IDs fail per-op validation before writing,
   also with `dryRun:true`. Occurrence IDs and checklist item IDs keep their
@@ -117,7 +130,9 @@ the same denied call cannot fix account access, scopes, or ownership.
 `write_events`, `delete_events`, `manage_inbox`, and `manage_categories` are
 atomic by default: a refused op prevents the batch from landing. The valid ops
 of a rolled-back batch are `skipped` rows with a `reason`; only the failed ops
-are `error` rows. With `partial:true`, inspect the rows and retain successes.
+are `error` rows. A replayed `requestId` create stays an `ok` row with its
+stored event, because it writes nothing (§Retry after an uncertain result).
+With `partial:true`, inspect the rows and retain successes.
 An op that is not valid is an `error` row with `validation`, not a failure of
 the whole call. A batch whose writes landed is never rejected, also when the
 read-back of a row fails (an `internal` row).
@@ -148,11 +163,24 @@ an already authorized write. It still needs the connection's `events:write` scop
 
 ### Retry after an uncertain result
 
-For an uncertain write outcome, read the affected schedule or Inbox before
-retrying. Do not blindly repeat creates. `write_events` has no `requestId`
-replay field. For feedback, preserve `submissionId` and content. A limited
-retry is appropriate for a transient failure; if it fails again, keep the
-intended change/draft and explain the blocker instead of looping.
+For an uncertain write outcome, read the affected schedule or Inbox before a
+retry. Do not blindly repeat creates. A limited retry is appropriate for a
+transient failure. If it fails again, keep the intended change/draft, explain
+the blocker, and do not loop.
+
+- A `write_events` `create` can carry a `requestId` (1 to 128 characters).
+  The same key and the same content within 60 s write nothing. The row is
+  `ok`, with the stored event as `created`, and it adds no undo. Other
+  content, or an event that is gone or undone, makes a new event. One key on
+  two creates of one batch is `validation`. A `dryRun:true` call neither
+  replays nor records a `requestId`.
+- A `conflict` "A concurrent call with the same requestId ..." means: send
+  only that create again within 60 s, with the same key and content. Do not
+  send an `ok` row again. Send a `skipped` row again only when a read shows
+  that it is not there.
+- For feedback, keep `requestId` (a UUID) and the content. Reassign does not
+  send the same report again within 24 hours. The same `requestId` with other
+  content within 24 hours is `validation`: use a new UUID for a new report.
 
 ## Undo
 

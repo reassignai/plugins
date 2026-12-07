@@ -7,7 +7,7 @@ doc is the colour + texture axes, plus projects (§Projects). Get area, type,
 and kind right and the day reads at a glance; get them wrong and every block
 looks the same.
 
-- **Areas** = colour-coded categories / groups (work, health, family, errands).
+- **Areas** = colour-coded categories (work, health, family, errands).
   Each area has a name (≤60 chars) and a hex **color** — exactly lowercase
   `#rrggbb`; another format is a `validation` error. An event belongs to
   one area; the area's color fills its arc on the dial.
@@ -26,7 +26,7 @@ of my life," pattern answers "what mode of work."
 array of max 50 ops (projects: §Projects):
 
 - Area: `{op:"create", name, color?}` / `{op:"update", id, name?, color?,
-  order?}` / `{op:"delete", id, reassignTo?: id | null}`. Omit `color` to let
+  order?}` / `{op:"delete", id, reassignToId?: id | null}`. Omit `color` to let
   Reassign auto-pick.
 - Activity type: same shape but `pattern` instead of `color`.
 
@@ -39,7 +39,7 @@ or update row is the `created`/`updated` object `{id, name, color | pattern}`.
 A delete row lists `deletedIds`. The first id is the id that you sent. When a
 shared default has a user copy, a delete of either one lists both ids
 (§Deleting safely).
-When `reassignTo` is an id, the row also has `movedEvents`, the number of moved
+When `reassignToId` is an id, the row also has `movedEvents`, the number of moved
 events. A `create` or a rename into a name that an entry of the same kind
 already has fails with `conflict`. The match ignores case, accents, and extra
 spaces. The message gives the id of the existing entry: reuse it, or pick a
@@ -83,9 +83,11 @@ user's own copy**, so the returned id may differ from the one you passed — eac
 result reports the effective id (and `forkedFrom`). Always read the id back from
 the response rather than assuming it's unchanged. The fork also takes the
 links of the user's events, Inbox items, trackers, and (for an area) projects.
-A write that still sends the global id in `areaId` or `activityTypeId` links
-to the fork of the user.
-This applies to `write_events`, `manage_inbox`, and `reassignTo`.
+It also replaces the global id in the `accepts` of each group (time shield) of
+the user.
+A write that still sends the global id in `areaId`, `activityTypeId`, or
+`accepts` links to the fork of the user.
+This applies to `write_events`, `manage_inbox`, and `reassignToId`.
 
 ## Deleting safely
 
@@ -95,27 +97,32 @@ only. A hidden entry is not in the `areas` and `activityTypes` of
 `get_schedule`. An event write that names it fails with `not_found`.
 
 If a live event, an Inbox item, an active tracker, a calendar default, or (for
-an area) a live project uses the entry, a delete without `reassignTo` fails
+an area) a live project uses the entry, a delete without `reassignToId` fails
 with `validation`. The error
 has `usage` (`{events, inboxItems, trackers, calendars, projects?}`) and
 `reassignTargets` (`[{id, name}]`). For a shared default or its copy, the counts
 cover both ids; deleted events and archived trackers are excluded. An archived
 project does not count in `projects`. Show the counts and ask where the items
-go if the user has not already specified that choice. `reassignTo: "<id>"`
-moves the links (and the projects of an area), and `reassignTo: null` clears
+go if the user has not already specified that choice. `reassignToId: "<id>"`
+moves the links (and the projects of an area), and `reassignToId: null` clears
 them (the projects then have no area).
 Include the user's choice in the first delete when it is already known.
-An entry with no live links needs no `reassignTo`.
+An entry with no live links needs no `reassignToId`.
+
+A group `accepts` id is not a live link: it does not block a delete. A shield
+that loses its last id becomes `{}`, which accepts any task. For the effect on
+each group `accepts`, see groups.md §Taxonomy effects.
 
 When an undo receipt is recorded, its `undoToken` (30-minute window) reverses
 the whole call (references/limits.md). The undo brings back the entry or the
-hidden default. It also restores each link that the delete moved or cleared.
+hidden default. It also restores each link and each group `accepts` that the
+delete changed. The undo is `stale` when such a group changed after the delete.
 Surface the `undoToken`.
 
 ## Projects
 
 A project is a named goal, optionally under one area. It has no colour (the
-dial uses the area colour), no shared default, no fork, and no `reassignTo`.
+dial uses the area colour), no shared default, no fork, and no `reassignToId`.
 Link an event or an Inbox item with `projectId` on write_events or manage_inbox.
 Find the ids in the get_schedule `projects` lookup.
 
@@ -222,7 +229,7 @@ lookup keeps an archived project.
 - Keep areas few and high-contrast in color — they're the day's coarse legend.
 - Use activity types to distinguish *modes* within an area (deep `dots` vs
   meetings `hatch_r` vs admin `horizontal`) so peak/trough placement
-  (adhd-methods.md §chronotype--energy-placement) is visible on the dial.
+  (adhd-methods.md §Chronotype / energy placement) is visible on the dial.
 - When a user describes a new kind of work, decide first: is it a new **life
   area** (new color) or a new **mode** of an existing area (new pattern)? Don't
   spawn a new area for what is really a new activity type.

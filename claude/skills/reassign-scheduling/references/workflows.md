@@ -31,11 +31,11 @@ event edits, `delete_events` for removals, and
    dates. Keep the user's wording unless asked to organize or clarify it.
 2. Read existing items before merging or replacing them. For a large Inbox,
    process pages internally but present a small group at a time. Do not declare
-   a complete triage while `nextBacklogOffset` still points to unread items.
+   a complete triage while `nextInboxOffset` still points to unread items.
 3. Separate actionable work, ideas for later, and work waiting on someone or
    something. MCP has projects: get_schedule `projects`, manage_categories
    `projects` ops, and `projectId`/`priority` on manage_inbox and write_events.
-   Filter the Inbox with `backlogProjectId`/`backlogMinPriority`. MCP has no
+   Filter the Inbox with `inboxProjectId`/`inboxMinPriority`. MCP has no
    dependency or status tool: use notes for a dependency or a reason to wait.
    A planned date can show a follow-up intention. Do not call it an
    automatic reminder.
@@ -70,7 +70,7 @@ event edits, `delete_events` for removals, and
    out of the reply; summarize it.
 2. Summarize planned time **by area** using area/type load, and actuals from
    recorded reflection. The top-level `loadByProject` (a read of 2 or more
-   days) gives the planned blocking time per project; `projectId: null` is the
+   days) gives the planned busy time per project; `projectId: null` is the
    no-project bucket. A planned block alone is not evidence it happened.
    Name one win and one concrete adjustment. Where blocks
    carry microtasks, the `done` items of their `checklist` are finer evidence than the
@@ -79,7 +79,7 @@ event edits, `delete_events` for removals, and
    a dependency before suggesting a smaller next step or a different duration.
 3. Turn the adjustment into an edit now: e.g. move a recurring deep-work block
    out of a trough (write_events `update` with a new `start`), or protect a slipping Q2
-   block as recurring (see adhd-methods.md §eisenhower--q2-protection).
+   block as recurring (see adhd-methods.md §Eisenhower / Q2 protection).
 4. Schedule next week's review as a recurring anchor if one doesn't exist
    (`recurrence: "FREQ=WEEKLY"` repeats on the weekday of `start`) if the user
    wants that routine.
@@ -87,7 +87,7 @@ event edits, `delete_events` for removals, and
 ## Multi-day project chunking
 
 1. `get_schedule` across the project's date range to see real free slots.
-2. Decompose the project into next-actions (adhd-methods.md §chunking) — each a
+2. Decompose the project into next-actions (adhd-methods.md §Chunking) — each a
    concrete event, the first small enough to start in under five minutes.
 3. Place chunks into peak windows across the days in **one batch**: a single
    `write_events` call with several `create` ops. Atomic by default, so either
@@ -110,7 +110,7 @@ event edits, `delete_events` for removals, and
    (`"FREQ=MONTHLY;BYDAY=2TU"` — every second Tuesday). Add `recurrenceEnd`
    (`"YYYY-MM-DD"`, inclusive) for a fixed end, or omit for open-ended. If the
    start day does not fire, the result carries `firstOccurrence`.
-   The rule is one RRULE line of 1000 characters or less. `FREQ` is `DAILY`,
+   The rule is one RRULE line of 500 characters or less. `FREQ` is `DAILY`,
    `WEEKLY`, `MONTHLY`, or `YEARLY`. Do not send `DTSTART` or `TZID`. A rule
    with an unknown part or a bad value, a rule with no occurrence, or a rule
    that fires two times on one day fails with `validation`.
@@ -142,7 +142,9 @@ their fields. Re-read the range after the split before making another edit.
 1. `get_schedule` for the day; identify what's mis-placed against energy/load.
 2. One `write_events` call mixing `update` (a new `start`/`end` moves it; or
    rename / re-area / re-type) and `shift` (nudge by `byMinutes`) ops — batched
-   so the day re-flows atomically. Target each event id once per call.
+   so the day re-flows atomically. Target each event id once per call. A move
+   of a group does not move its tasks: move them too, in the order of
+   references/groups.md §Add, move and resize.
 3. Re-insert buffers that the reshuffle collapsed.
 4. Remove anything obsolete with `delete_events` `delete` by id. Use `clear`
    (a `from`..`to` range, equal for one day) only to empty the range: it
@@ -195,15 +197,18 @@ See references/calendars.md for the full surface. The flow:
    `mirrorCalendarIds`, or `mirrorStyles` only on an explicit request, with
    calendar ids resolved from `integrations` (calendars.md §Calendar targets).
 
-## Working the backlog (parked blocks)
+## Working the Inbox (parked blocks)
 
 The tray holds *un-timed*
 intentions; the write surface is `manage_inbox`, the read path is
-`get_schedule` (`backlogCount` → `includeBacklog:true`, optionally filtered by
-`backlogPlannedOn`, `backlogProjectId` (an id, or `"none"`), and
-`backlogMinPriority` (0–4)). Search by name with `find_event {query}` and read
-its `inbox` results (context.md §Find events and Inbox items). A parked block
-may carry a planned day or window — see SKILL.md §Backlog.
+`get_schedule` (`inboxCount` → `includeInbox:true`, optionally filtered by
+`inboxPlannedOn`, `inboxProjectId` (an id, or `"none"`), and
+`inboxMinPriority` (0–4)). An old `includeBacklog` or `backlog*` input key
+fails with `validation`.
+The error names the new key, or names find_event for `backlogQuery`. Search by
+name with `find_event {query}` and read its `inbox` results (context.md §Find
+events and Inbox items). A parked block may carry a planned day or window — see
+inbox.md.
 
 1. **Capture without cramming.** The user rattles off tasks with no clear time,
    or the day's already full → `manage_inbox` `capture` ops (one batch, up to
@@ -212,20 +217,20 @@ may carry a planned day or window — see SKILL.md §Backlog.
    that area when the op sends no `areaId`), and `priority` (0–4) where known
    so a later placement sizes and classifies itself. A day named without a
    time ("sometime Friday") → capture with a planned day/window, not an
-   invented start time (SKILL.md §Backlog). When the user spells a parked
+   invented start time (inbox.md). When the user spells a parked
    intention out in pieces ("call the garage, get a quote, book it in"), that is
    one block with a `checklist`, not three parked blocks — and the
    steps ride along when it's later placed. Capturing something the user found
-   on a **page** is the one case that takes `sourceUrl` and `enrich` (SKILL.md
+   on a **page** is the one case that takes `sourceUrl` and `enrich` (inbox.md
    §Captured from a page): give the address so they get a clickable source chip,
    and let `enrich` name it, since a paragraph of page text is not an intention.
    Neither field belongs on a task they simply told you about. A raw dump
    (pasted notes, a dictation transcript) → one `capture_text` op, and let
-   Reassign split it (SKILL.md §Backlog). Do not send it for tasks that you
+   Reassign split it (inbox.md). Do not send it for tasks that you
    already named with the user. When the user names a task list ("put it in
-   Todoist Work"), send its `calendarId` (SKILL.md §Inbox Source).
+   Todoist Work"), send its `calendarId` (inbox.md §Inbox Source).
 2. **Plan the day from the tray.** Read `get_schedule` with
-   `includeBacklog:true`; follow `nextBacklogOffset` with the same filters for
+   `includeInbox:true`; follow `nextInboxOffset` with the same filters for
    a complete sweep. Items carry their planned day/window; an item whose window
    ended before today is overdue. Match parked blocks to `freeSlots` —
    inspect planned-for-that-day and overdue blocks, then prioritize by actual
@@ -233,8 +238,15 @@ may carry a planned day or window — see SKILL.md §Backlog.
    demanding work into an energy peak, admin into the dip. Propose the
    placements; on yes, place each with a `schedule` op (`id` + a local-datetime
    `start`; add `recurrence` to repeat). A clash with a blocking event fails
-   with `conflict` and `nearestSlots`. Placing lifts it off the tray; revert one by
-   parking it back (step 3).
+   with `conflict` and `nearestSlots`. A blocking block that fits fully inside a
+   group (`isGroup`) becomes its task. A partial overlap gets `conflict`. If
+   the hint names a group update, ask the user to extend the group that day.
+   Send `write_events` `update` on the group (its `<seriesId>@YYYY-MM-DD`
+   occurrence id for a group series), then place the block. To grow at the
+   start, send the new `start` and the old `end`. If the hint says
+   that the group cannot grow, offer another slot
+   (references/groups.md §Add, move and resize). Placing lifts it off the
+   tray; revert one by parking it back (step 3).
 3. **Park what slips.** Reviewing a day, a block was skipped or unfinished →
    offer to `park` it (by the event `id`) back to the tray so the intention carries
    forward. Park only accepts a native/owned-calendar one-off that hasn't been
@@ -252,21 +264,23 @@ may carry a planned day or window — see SKILL.md §Backlog.
    forward.
 4. **Re-plan overdue blocks.** An overdue block outlived its planned
    window — offer to place it, re-plan it, or return it to Someday per
-   SKILL.md §Backlog (a recurring task's date is provider-owned;
+   inbox.md (a recurring task's date is provider-owned;
    see references/calendars.md).
-5. **Prune.** Drop a dead intention with `remove`; edit one in place with
-   `update`. Surface an `undoToken` when returned (references/limits.md).
+5. **Prune.** Drop a dead intention with `delete`; edit one in place with
+   `update`. On an item with a task link, `delete` completes the task in its
+   app; `mode:"delete"` deletes the task there. Surface an `undoToken` when
+   returned (references/limits.md).
 
 ## Breaking a block into microtasks
 
 The user is stuck on a block, or asks what a big one actually involves. See
-SKILL.md §Microtasks for the op contract; microtasks work on any event kind.
+microtasks.md for the op contract; microtasks work on any event kind.
 
 1. `find_event` or `get_schedule` to resolve the block and — critically — read
    its existing `checklist`. An `items` edit **replaces the whole list**, so
    sending one built from memory silently deletes steps you didn't echo.
 2. Propose the steps in chat first. Size them to the block: the first small
-   enough to start in under five minutes (adhd-methods.md §chunking), roughly one
+   enough to start in under five minutes (adhd-methods.md §Chunking), roughly one
    per focus interval where the block carries a rhythm, and few enough to fit its
    length. Don't break down a block that isn't stalling.
 3. On yes, one `write_events` op:
@@ -282,7 +296,7 @@ SKILL.md §Microtasks for the op contract; microtasks work on any event kind.
    and a checkoff on a block whose steps don't exist *yet* is refused too. Take
    the new item ids from the step 3 result, or read the block back.
 5. When the block's day is reviewed, the unticked steps are the leftover
-   intention — offer to `capture` them into the backlog (§Working the backlog,
+   intention — offer to `capture` them into the Inbox (§Working the Inbox,
    step 3) rather than letting them disappear.
 
 For a **parked** block, the same idea uses `manage_inbox`'s
@@ -299,5 +313,7 @@ scheduled, and the steps carry over when it is.
    its hours free; a non-blocking band may overlap real work without conflict.
 3. When scheduling work, treat both as free time: work may go over them. Respect
    a non-blocking band's intent (e.g. do not put a meal inside a fast).
-4. When the user asks how busy or overbooked they are, count blocking events
-   only. A reference or non-blocking event adds no time and is never a clash.
+4. When the user asks how busy or overbooked they are, count the blocking
+   events that are not groups, plus the tasks of each group. A group span adds
+   no time. A reference event adds no time. A non-blocking event adds time only
+   as a group task. A reference or non-blocking event is never a clash.

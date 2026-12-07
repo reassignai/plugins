@@ -32,7 +32,7 @@ Both ride the normal read tools — no separate fetch.
   An untouched event carries no `reflect` key.
 - **Per-event `checklist` block** — not a reflection field, but part of the same
   story. A block broken into microtasks carries `{items:[{id,text,done}]}` with
-  the **this-occurrence** done state (see SKILL.md §Microtasks), so
+  the **this-occurrence** done state (see microtasks.md), so
   a partly-worked block shows how far the user actually got. It is written
   independently of the reflect mark: a `kept` block may show zero ticked steps,
   and a fully-ticked block may carry no `reflect` state at all. Report both as
@@ -96,6 +96,9 @@ today's reflection through MCP.
   usual (see references/calendars.md §Providers).
 - **No conflict check.** A reflect op records the past; it never claims a slot,
   so it won't conflict with anything.
+- **A group takes no mark.** A `reflect` op on a group (`isGroup`) fails with
+  `validation`: "A group takes no review mark: reflect the tasks inside it."
+  Mark its tasks instead.
 - **A `kept` can arrive without you.** For up to 30 minutes past a block's end,
   Reassign's focus mode offers an "As planned" verb that records `kept` on the
   spot (on a recurring series, on that occurrence only). So an event may already
@@ -112,6 +115,11 @@ planned block that matches a sleep, workout, or mindful record.
 - The event reads as `reflect {status:"changed", actualStart, actualEnd}`. The
   read does not show if the user or a health source wrote the times. So do not
   say that the user reported them.
+- A third-party AI client is an OAuth client that is not a client-bound
+  Reassign app. It sees these times only when the user turns on
+  the Health sharing for AI setting in the app. MCP cannot read or change this setting. Without it, `get_schedule` and
+  `find_event` omit `reflect` on a block that has only Health-written times. Other results drop `actualStart` and `actualEnd`. So
+  a block with no `reflect` can carry a mark: do not say that it is unreviewed.
 - A user mark or a hand edit wins. A confirmed day gets no health write.
 - On a recurring series, the write forks that occurrence. A series that a
   calendar owns gets no write.
@@ -135,12 +143,13 @@ review_day { date, action: "confirm" | "discard" }
   `get_schedule`'s `review` block and the stats then surface. Re-confirming a day
   refreshes the snapshot (idempotent). A confirm on a day with no marks still
   confirms, but returns a `warning`: the score counts each unmarked event as
-  kept. Relay the warning, or mark the events first.
+  kept. Relay the warning, or mark the events first. The warning ignores groups.
 - **`action: "discard"`** — fully resets the day's reflection: deletes the
   day-review row, clears the kept/skipped/changed marks + actual times off the
   day's planned events, and removes events that were `added` only as part of the
   reflection. Use it to start a day's reflection over, or to drop one confirmed
-  by mistake.
+  by mistake. A group stays: `discard` clears an old mark on it and does not
+  delete it.
 - Both go through the scoped write path; when a receipt is recorded, its
   `undoToken` allows `undo_changes` for 30 minutes (limits.md). Because
   `discard` is destructive, confirm intent before discarding a day the user has
@@ -177,7 +186,7 @@ failures happen at the MCP gate (see references/limits.md).
    references/workflows.md §Weekly review).
 5. **Carry the leftovers.** For a block that was skipped, or whose checklist is
    only partly ticked, `capture` its **unticked steps** as a new parked block's
-   `checklist` (SKILL.md §Backlog). Use `capture`, not `park`: by this point the
+   `checklist` (inbox.md). Use `capture`, not `park`: by this point the
    block carries a reflect status, and `park` refuses a reviewed event — so
    parking the whole block is only an option *before* step 2, and only when a
    health source did not write actual times. Reflection
