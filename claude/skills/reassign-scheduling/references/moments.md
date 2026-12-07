@@ -1,9 +1,13 @@
 # Moments (trackers)
 
 A **moment** is one entry in a tracker of the user. A tracker is a thing that
-the user counts or rates: a daily check-off, glasses of water, a mood rating.
+the user counts or rates: a daily check-off, glasses of water, a rating.
 The user makes the trackers in the app. Two tools use them: `get_moments` reads
 and `log_moment` adds one entry. Cycle data is not part of these tools.
+
+Some clients do not get these tools, for example ChatGPT. Use this file only
+when `get_moments` is in your tool list. Without the tools, tell the user to
+read and log trackers in the app. Do not use an event or an Inbox item instead.
 
 ## Read: `get_moments`
 
