@@ -7,7 +7,7 @@ context, respect ownership, and pick the right event `kind`.
 
 ## Providers
 
-Eleven providers can be connected. `get_schedule`'s per-event `source` and each
+Twelve providers can be connected. `get_schedule`'s per-event `source` and each
 `integrations.sources[].provider` carry the key:
 
 | `provider` | What it is | Notes |
@@ -15,6 +15,7 @@ Eleven providers can be connected. `get_schedule`'s per-event `source` and each
 | `google` | Google Calendar | full two-way calendar sync |
 | `microsoft` | Outlook Calendar | full two-way calendar sync |
 | `apple_calendar` | Apple Calendar | two-way sync through the iPhone (§Apple sources) |
+| `caldav` | CalDAV (iCloud, Fastmail, Nextcloud, other CalDAV servers) | two-way calendar sync; no push, so Reassign reads changes about every 10 minutes |
 | `todoist` | Todoist (task app) | projects surface as calendars |
 | `google_tasks` | Google Tasks (task app) | lists surface as calendars |
 | `microsoft_todo` | Microsoft To Do (task app) | lists surface as calendars |
@@ -92,7 +93,7 @@ The rules below are provider-agnostic. Task apps share these behaviors:
   schedule in TickTick. Completed TickTick history cannot change the current
   task.
 - **Linear limits.** A task delete moves a Linear issue to the Linear trash
-  (SKILL.md §Backlog). A team can map
+  (inbox.md). A team can map
   estimate points to hours. The user sets this in the app, and the Inbox
   duration then follows the estimate. `get_schedule` does not show it.
 
@@ -124,8 +125,9 @@ as events. The three calendars are Sleep, Workouts, and Mindful.
   `checklist` op and a past-day `reflect` mark stay allowed. To change the
   record, the user goes to Apple Health or Google Health. MCP cannot connect a
   health source.
-- **Kind.** The calendar's import policy sets the `kind` of a health event
-  (§Import policies). Read the `kind`. Do not assume `non_blocking` for a night.
+- **Kind.** A sleep or nap event is always `blocking` (§Event kinds). The
+  import policy sets the `kind` of a workout or mindful event (§Import
+  policies). Read the `kind`.
 - **Area and type.** The AI classifier does not read a health event. A new
   health calendar gets the fixed area Self and the fixed type Recharge (or the
   user's renamed copy). When the user removed that category, the calendar gets
@@ -143,6 +145,16 @@ as events. The three calendars are Sleep, Workouts, and Mindful.
   so a health event can sit next to a planned block.
 - **Stage totals.** The `notes` of a painted night can hold sleep stage totals.
   Do not interpret them as a diagnosis.
+- **Third-party AI clients.** An OAuth client that is not a client-bound
+  Reassign app sees health events only when the user turns on
+  the Health sharing for AI setting in the app. MCP cannot read or change this setting. With it on, the type label is the `name`
+  of a health event: Sleep, Workout, Mindful, or Health. The label and the
+  span are its only Health detail. The read drops its notes, checklist, reflect data, and
+  actual times. Other event fields, such as `id`, `kind`, `source`, and
+  `readOnly`, stay. With it off, health events are absent from the read, the
+  load, the free slots, and `checks`. The read also hides the Health actual
+  times on the user's own blocks. A `write_events` or `delete_events` op on a
+  hidden health event id gets `not_found`, not `read_only`.
 
 ## Event kinds (the third axis)
 
@@ -151,8 +163,8 @@ to both: it decides whether an event *occupies time*.
 
 | kind | Occupies time? | On the dial | Use for |
 |---|---|---|---|
-| `blocking` (default) | yes — can't overlap, eats free slots | full ring wedge | actual work/commitments the user is *doing* |
-| `non_blocking` | no — may overlap anything | slim inner band | the user's own markers for a background state: fasting, on call, out of office |
+| `blocking` (default) | yes, except a group (below) — can't overlap, eats free slots | full ring wedge | actual work/commitments the user is *doing* |
+| `non_blocking` | no, except a group task (below) — may overlap anything | slim inner band | the user's own markers for a background state: fasting, on call, out of office |
 | `reference` | no — hours stay free | slim outer band | things the user only *watches* or plans around: a partner's event, a kid's class, a birthday |
 
 - Every read event carries `kind`: `"blocking"`, `"non_blocking"`, or
@@ -162,16 +174,24 @@ to both: it decides whether an event *occupies time*.
   `calendarId: null` (unlink) can change the kind, because the event is local
   after the op. This also works on a `readOnly` all-day event. The exception
   does not apply to an event that reads `allDaySpan` (§All-day events).
-- `loadByArea`/`loadByActivityType`/`loadByProject` and the free-slot math
-  do not count non-blocking minutes. When present, those minutes show
-  separately as `nonBlockingLoadByArea` / `nonBlockingLoadByActivityType`
+- `loadByArea`/`loadByActivityType`/`loadByProject` count only the events
+  that take time (below). The `non_blocking` minutes that are not group tasks
+  show separately as `nonBlockingLoadByArea` / `nonBlockingLoadByActivityType`
   (there is no `nonBlockingLoadByProject`). So "where did my time go" still
   accounts for a day with a long fast, and those bands do not block work.
 - **reference** is see-only: never move or delete it unless the user
   explicitly asks. It takes no time, so work may go over it. Treat it as
   information, not a commitment.
-- Busy time, load, "overbooked" and clashes count blocking events only. A
-  `non_blocking` or `reference` event never adds time and never clashes.
+- Busy time, load, planned hours, and "overbooked" count only the events that
+  take time. These are the blocking events that are not groups, and the tasks
+  of a group (also a `non_blocking` task). A group span takes no time, but
+  free slots still treat it as busy. Any other `non_blocking` or `reference`
+  event never adds time. Only two blocking events that overlap clash. See
+  references/groups.md.
+- **Sleep.** A timed event with `energyRole` `"sleep"`, or with no role and
+  "sleep" or the word "nap" in its name, always stores `blocking`. A `kind`
+  on its create or update changes nothing and gives no error. An all-day event
+  is never sleep.
 
 ## All-day events
 
@@ -228,7 +248,7 @@ check each source's `status` before describing sync as active. Shape:
   target. This rule also applies to the home rule of series copies
   (§Calendar targets).
   It is also the default Source of a new Inbox item: a task list default
-  creates each new capture as a task (SKILL.md §Inbox Source). A project
+  creates each new capture as a task (inbox.md §Inbox Source). A project
   default list ("New tasks go to") wins over `defaultCalendarId` for an item
   with that `projectId`. get_schedule does not show a project default list.
 - `sources[]` — one per connected account: `provider`, `status`
@@ -274,11 +294,12 @@ Each calendar has one policy for each of three values of an imported event:
   `{mode:"none"}`.
 - `kind`: `{mode:"automatic"}` or `{mode:"fixed", kind}`.
 - `automatic` means that the AI classifier picks the value. A fixed value
-  always wins and the AI is not asked.
+  wins and the AI is not asked.
 
 Use these fields to explain an imported event's area, type, or kind. All-day
-events stay references for all policies. A policy change in the app can
-re-apply to existing events in a bounded, atomic run; do not simulate it by
+events stay references for all policies. A timed sleep event stays `blocking`
+for all policies (§Event kinds). A policy change in the app can re-apply to
+existing events in a bounded, atomic run; do not simulate it by
 rewriting every event from chat, and do not assume that a change rewrote all
 historical occurrences. MCP cannot change a policy, the per-calendar AI rules,
 the mirror setting, the default copy style, or the busy title. Direct the user
@@ -345,9 +366,15 @@ target only when the user names a calendar, and resolve its id from
   split the series: only the new series changes. `mirrorStyles` belongs to the
   series: on one occurrence it is `validation`, and with `scope:"future"` the
   new series takes it.
+- A repeating dial-only series or a repeating group owns its copies. A changed,
+  nonempty copy set on one occurrence is `validation`: "Copies of a repeating
+  dial-only event belong to the whole series. Target the series id." The
+  server drops a copy set that equals the current set. On one occurrence of a
+  group, it ignores `mirrorCalendarIds: []`. To remove the copies, send
+  `mirrorCalendarIds: []` with the bare series id.
 
 - `calendarId` on `create`: omit it for the default calendar; `null` keeps the
-  event on the dial only. A one-off with `calendarId: null` may still carry
+  event on the dial only. A dial-only event, also a repeat, may still carry
   `mirrorCalendarIds`.
 - `calendarId` on `update`: a calendar id moves the event to that calendar.
   Omit it to keep the current home.
@@ -387,26 +414,26 @@ target only when the user names a calendar, and resolve its id from
   `validation`: a task list as a copy, a repeated copy id, or the home id in
   the copies. A `mirrorStyles` key that is not a copy is also `validation`.
   Without calendar sync in the plan, an op that needs it fails with `permission`.
-- Copies of a series need a home calendar. These ops fail with `validation`:
-  - a `create` with `recurrence`, `calendarId: null`, and a nonempty
-    `mirrorCalendarIds`;
-  - an `update` that adds `recurrence` to a dial-only event with copies;
-  - an `update` that adds copies to a dial-only series.
+- A repeat with copies needs a named home when no `defaultCalendarId` is live
+  (§The `integrations` context). This rule does not apply to a group: omit
+  `calendarId` on a group with copies. These ops then fail with `validation`:
+  - a `create` with `recurrence`, copies, and no `calendarId`;
+  - an `update` that adds `recurrence` or copies to an event with no home
+    choice yet (no link, and no earlier `calendarId: null`).
 
-  The `create` case always fails. The two `update` cases pass when the event
-  was on a calendar before and the user then unlinked it. A read does not show
-  this, so send the op.
-
-  An omitted `calendarId` on `create`, or an absent home on `update`, means the
-  default calendar. It counts as no home when the user has no default calendar,
-  or when the default is on a source that is not `connected`, or on an Apple
-  source that no iPhone syncs. On the error
-  "Copies of a series need a home calendar", set a `calendarId` or remove the
-  copies.
-- A `scope:"future"` edit of a dial-only series gives the new series no
-  copies. The earlier part keeps its copies. A tail that the edit makes a
-  one-off with `recurrence:null` keeps its copies. Re-read the range after the
-  edit.
+  The error is "A repeating event with copies needs a named home. Send
+  calendarId, or send calendarId null to keep the series on the dial only."
+  A real unlink (`calendarId: null` with the bare id of an event that is not
+  dial-only yet) cannot carry `mirrorCalendarIds`. Send it alone first, then
+  send the copies in a second call. A `scope:"future"` update can carry
+  `calendarId: null` and `mirrorCalendarIds` in one op.
+- A `scope:"future"` split keeps the copies on the new series, also on a
+  dial-only series. The earlier part keeps its copies too. Re-read the range
+  after the edit.
+- **Groups.** A group (`isGroup: true`) takes no `calendarId`, but it may have
+  copies that block time on other calendars. A new group copy with no
+  `mirrorStyles` entry gets `busy`. For the other calendar rules of a group,
+  see references/groups.md §Make a group.
 
 ## Copy styles
 
@@ -417,12 +444,11 @@ details or returning to the calendar's default style.
 | Style | Copy title | Copy notes | At the provider |
 |---|---|---|---|
 | `full` | the event title | the event notes | a normal event |
-| `private` | the event title | the event notes | a private event |
+| `private` | "Private" | none | a private event |
 | `busy` | the copy calendar's saved busy title, or "Busy" when unset | none | a private event with no reminders |
 
-Apple Calendar sync sets no private flag. A `private` copy on an Apple calendar
-shows its title and notes to anyone who can read that calendar. Use `busy` to
-hide them there.
+Apple Calendar sync sets no private flag. A `private` copy there still shows
+only "Private" and no notes.
 
 For `private` and `busy` copies, a `blocking` event shows as busy; a
 `non_blocking` or `reference` event shows as free. This free/busy rule does
@@ -440,10 +466,12 @@ Do not infer "Busy" from an omitted `busyCopyTitle`.
 - Each key must be in the `mirrorCalendarIds` that the op leaves on the
   event, else the op fails with `validation`. On `update` without
   `mirrorCalendarIds`, the current copy set counts.
-- A copy without an entry inherits its calendar's saved copy style (default
-  `full`), exposed as `copyStyle` in `integrations` for writable calendars.
-  Removing an entry restores that default; to show full details on a calendar
-  whose default is `busy` or `private`, set that copy's entry to `full` explicitly.
+- A copy of an event that is not a group, with no entry, inherits its
+  calendar's saved copy style (default `full`). `integrations` exposes it as
+  `copyStyle` for writable calendars. A group copy with no entry is `busy`,
+  whatever the calendar's `copyStyle`. A removed entry, or a sent `{}`,
+  restores that default. To show full details on a group copy, or on a calendar
+  whose default is `busy` or `private`, set that copy's entry to `full`.
 - A new or changed style needs a plan with calendar sync. A removed style needs no such plan.
 - A style changes only the copy. The home event keeps all its details.
 

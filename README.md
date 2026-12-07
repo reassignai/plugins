@@ -36,6 +36,9 @@ plugins/                                  ← repo root = Agent Plugins root; cl
 │       └── references/
 │           ├── adhd-methods.md
 │           ├── focus.md             ← focus intervals, live sessions, and saved rhythms
+│           ├── groups.md            ← groups, tasks, time shields, to-dos, and Day insights checks
+│           ├── inbox.md             ← the Inbox: read, write, Source, page captures, and planning
+│           ├── microtasks.md        ← steps inside a block: set, tick, and plan
 │           ├── context.md           ← event and Inbox search, weather, and energy
 │           ├── workflows.md
 │           ├── taxonomy.md
