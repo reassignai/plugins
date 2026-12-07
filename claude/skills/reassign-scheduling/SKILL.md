@@ -6,12 +6,13 @@ description: >-
   actions, microtasks, recurring routines, calendar sync, and reflection. Help
   with overwhelm, task initiation, interruptions, and ADHD-friendly time
   management through concrete scheduling changes. Use weather and energy
-  context when relevant to a plan. Read and log the user's trackers (moments),
-  for example "when did I last log X". Read get_schedule before proposing or
-  changing times. Requires the Reassign MCP; not for diagnosis or treatment.
+  context when relevant to a plan. When the moment tools are present, read and
+  log the user's trackers, for example "when did I last log X". Read
+  get_schedule before proposing or changing times. Requires the Reassign MCP;
+  not for diagnosis or treatment.
 license: Apache-2.0
 metadata:
-  version: "1.27.0"
+  version: "1.28.0"
   author: Pogled Naprej d.o.o.
   category: productivity
 ---
@@ -335,6 +336,9 @@ A moment is one entry in a tracker of the user: a thing the user counts or
 rates. `get_moments` reads the trackers and their entries. `log_moment` adds
 one entry. See [references/moments.md](references/moments.md) for the shapes.
 
+- Some clients do not get these tools, for example ChatGPT. Use them only when
+  `get_moments` is in your tool list. Without them, tell the user to use the app.
+  Do not log a tracker as an event or an Inbox item.
 - `get_moments` returns its own `now` and `timezone`; no `get_schedule` call is
   necessary first. `from` + `to` (inclusive dates) set the range; with neither,
   the range is today.
@@ -558,11 +562,15 @@ references/limits.md for subscription access and how to read a refusal.
 
 ## Feedback
 
-If a tool loops, needs a workaround, or the user hits a limitation in Reassign
-itself, collect the session's feedback into one `send_feedback` call:
-`{reports:[{kind:"bug"|"idea"|"other", message}], requestId?}`. Use one
-concise item per issue, 1–10 reports per call, each message 1–4000 characters;
-avoid private schedule contents. The call sends one team email and returns `{}`
+Call `send_feedback` only when the user asks for it or agrees to it. If a tool
+fails or Reassign cannot do a task, you can ask the user to agree to a bug
+report. Do not send a report on your own initiative. Put all the reports that
+the user agreed to in one call, with one report for each issue.
+The input is `{reports:[{kind:"bug"|"idea"|"other", message}], requestId?}`.
+Each report is a short description of one fault or idea that the user agreed to
+send: 1–10 reports per call, each message 1–4000 characters. Do not send the
+conversation, its history, or a summary of it. Do not include private schedule
+contents or personal details. The call sends one team email and returns `{}`
 on acceptance. The user gets at most one acknowledgment email per UTC day.
 Use an optional UUID `requestId`; retry with the same UUID and identical
 reports within 24 hours. A new submission needs a new UUID. On `rate_limited`,
