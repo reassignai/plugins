@@ -12,7 +12,7 @@ description: >-
   not for diagnosis or treatment.
 license: Apache-2.0
 metadata:
-  version: "1.28.0"
+  version: "1.28.1"
   author: Pogled Naprej d.o.o.
   category: productivity
 ---
