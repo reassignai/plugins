@@ -96,6 +96,14 @@ rm -rf "$ROOT/claude/skills" && cp -R "$ROOT/skills" "$ROOT/claude/skills"
 # skills/package.json packs skills/ for a pnpm install by commit; the plugin needs only the skill folders.
 rm -f "$ROOT/claude/skills/package.json"
 
+# Claude Directory falls back to root README.md if claude/README.md is missing,
+# and rejects plugin/README text that instructs users to add an undeclared MCP server.
+test -f "$ROOT/claude/README.md" || { echo "missing claude/README.md (required so directory scan does not fall back to root README.md)"; exit 1; }
+if grep -rn --include='*.md' -i -E "npx -y|pnpm add|npm i(nstall)? |claude mcp add|custom connector|api/mcp" "$ROOT/README.md" "$ROOT/claude/README.md" "$ROOT/claude/skills"; then
+  echo "README.md or claude/ markdown contains MCP install/endpoint text that triggers Claude Directory DP_TAG_BOUNCE"
+  exit 1
+fi
+
 echo "→ Validating skills/package.json"
 ROOT="$ROOT" node -e '
   const { readdirSync, readFileSync } = require("fs"), { join } = require("path");

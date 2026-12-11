@@ -14,8 +14,8 @@ forms, all backed by one canonical skill and the Reassign MCP.
 | **Claude Code plugin** | `/plugin marketplace add reassignai/plugins` → `/plugin install reassign@reassign` |
 | **Agent Plugin** (VS Code, Cursor, Copilot, Codex, Kiro) | Install from source with the repo URL — e.g. VS Code's **Chat: Install Plugin From Source** → `https://github.com/reassignai/plugins` |
 | **Standalone skill** | `npx skills add reassignai/plugins` |
-| **Claude.ai / ChatGPT connector** | Add a custom connector pointing at `https://reassign.app/api/mcp` |
-| **npm (any stdio MCP client)** | `npx -y @reassign/mcp` |
+| **Claude.ai / ChatGPT connector** | Install the Reassign plugin (it declares the connector), or see [reassign.dev](https://reassign.dev) |
+| **npm (any stdio MCP client)** | See [reassign.dev](https://reassign.dev) for the `@reassign/mcp` client shim |
 
 ## What's inside
 
@@ -28,6 +28,7 @@ plugins/                                  ← repo root = Agent Plugins root; cl
 ├── claude/                               ← the Claude plugin folder (directory plugin path)
 │   ├── .claude-plugin/plugin.json        ← Claude Code manifest
 │   ├── .mcp.json                         ← Claude Code MCP config (type "http")
+│   ├── README.md                         ← Claude plugin README (overrides root README fallback)
 │   └── skills/                           ← copy of skills/, made by scripts/build.sh
 ├── skills/
 │   ├── package.json                      ← @reassign/skills, for an install by commit
@@ -64,16 +65,10 @@ Claude plugin reads a copy in `claude/skills/`: `scripts/build.sh` makes it, and
 CI fails if the copy is not committed. Never edit `claude/skills/` by hand.
 
 `skills/package.json` makes `skills/` an installable package with no
-dependencies, `@reassign/skills`. The Reassign MCP server installs it by
-commit and serves the skill over MCP (`io.modelcontextprotocol/skills`):
-
-```bash
-pnpm add "@reassign/skills@github:reassignai/plugins#<sha>&path:/skills"
-```
-
-The commit is the version, so the package version stays `0.0.0`. A new skill
-folder goes into its `files` list; `scripts/build.sh` checks it. The build does
-not copy `package.json` into `claude/skills/`.
+dependencies, `@reassign/skills`, installed by commit (see `skills/package.json`
+for the GitHub path format). The commit is the version, so the package version
+stays `0.0.0`. A new skill folder goes into its `files` list; `scripts/build.sh`
+checks it. The build does not copy `package.json` into `claude/skills/`.
 
 ### Two manifests, on purpose
 
@@ -113,7 +108,6 @@ each UTC day.
 ## Links
 
 - Website: [reassign.ai](https://reassign.ai)
-- MCP endpoint: `https://reassign.app/api/mcp`
 - Developer docs (MCP setup, REST API, error codes): [reassign.dev](https://reassign.dev)
 
 ## License
