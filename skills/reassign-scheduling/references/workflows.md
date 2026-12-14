@@ -128,7 +128,7 @@ id and `originalDate`; use its returned `start`/`end` for the actual span. An
 override still carries the series' `recurrence` and inherits its calendar and
 mirror fields unless it has its own calendar. An override of a `readOnly`
 series also reads `readOnly: true`. With no calendar link of its own, it shows
-the `source` of the series. `series[].nextOccurrence` counts a moved
+the `source` of the series. Each `series` entry's `nextOccurrence` counts a moved
 occurrence on its actual day.
 
 When `scope:"future"` starts at an already changed occurrence, the boundary
@@ -174,7 +174,7 @@ their fields. Re-read the range after the split before making another edit.
 See references/calendars.md for the full surface. The flow:
 
 1. `get_schedule` — if `integrations` is present, a calendar, task app, or
-   health source is connected. Read `sources[].status`, `defaultCalendarId`, and each event's
+   health source is connected. Read each `sources` entry's `status`, `defaultCalendarId`, and each event's
    `source`/`calendarId`/`readOnly` before touching anything.
 2. Editing/creating an owned linked event (or one under the default sync
    calendar) via `write_events`, or deleting via `delete_events`,
@@ -222,7 +222,7 @@ inbox.md.
    one block with a `checklist`, not three parked blocks — and the
    steps ride along when it's later placed. Capturing something the user found
    on a **page** is the one case that takes `sourceUrl` and `enrich` (inbox.md
-   §Captured from a page): give the address so they get a clickable source chip,
+   §Captured from a page): include it so they get a clickable source chip,
    and let `enrich` name it, since a paragraph of page text is not an intention.
    Neither field belongs on a task they simply told you about. A raw dump
    (pasted notes, a dictation transcript) → one `capture_text` op, and let
@@ -241,7 +241,7 @@ inbox.md.
    with `conflict` and `nearestSlots`. A blocking block that fits fully inside a
    group (`isGroup`) becomes its task. A partial overlap gets `conflict`. If
    the hint names a group update, ask the user to extend the group that day.
-   Send `write_events` `update` on the group (its `<seriesId>@YYYY-MM-DD`
+   Send `write_events` `update` on the group (its `seriesId@YYYY-MM-DD`
    occurrence id for a group series), then place the block. To grow at the
    start, send the new `start` and the old `end`. If the hint says
    that the group cannot grow, offer another slot

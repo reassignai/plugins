@@ -12,7 +12,7 @@ description: >-
   not for diagnosis or treatment.
 license: Apache-2.0
 metadata:
-  version: "1.28.1"
+  version: "1.28.2"
   author: Pogled Naprej d.o.o.
   category: productivity
 ---
@@ -98,10 +98,10 @@ with access: recurrence, the Inbox, focus intervals, and microtasks are included
 
 - With a lapsed plan, the connection and the tool list still work. Each tool
   call returns a plain text result with `isError: true`: nothing was read or
-  changed, and a link reactivates the plan. Give the user that link. Do not
+  changed, and gives a reactivation option for the plan. Share it with the user. Do not
   call a Reassign tool again until the user says that the plan is active. A
   one-off, a shorter date range, another tool, or a reconnect does not help.
-- Tool refusals carry a per-row `error.code` or a whole-tool
+- Tool refusals carry a per-row `error` `code` or a whole-tool
   `{"error": {"code", "message", ...}}` JSON text (`isError:true`), also on
   `show_day`. Distinguish plan/action `permission`, connection `scope`, and
   resource `read_only`; they need different remedies. `rate_limited` means wait, not upgrade.
@@ -291,7 +291,7 @@ references/reflection.md for the full detail):
   day with no review and no marks succeeds with `noop:true`, `updated: []`,
   `deletedIds: []`, and no `undoToken`. There is no
   plan-based editable-past window for callers with access.
-- `adherence.event` and `adherence.layer` are `null` for a day with no planned
+- `event` and `layer` inside `adherence` are `null` for a day with no planned
   time. `layer` is also `null` when no planned time had an area. Do not read
   `null` as 0.
 
@@ -360,7 +360,7 @@ one entry. See [references/moments.md](references/moments.md) for the shapes.
 archived?: true}]`. An archived project stays, so that its links resolve.
 Manage projects with `manage_categories` (references/taxonomy.md §Projects).
 
-- **Read.** Every event (`days[].events`, `find_event`, a write echo) and Inbox
+- **Read.** Every event (`events` on each day, `find_event`, a write echo) and Inbox
   item has `projectId` (null when unset) and `priority` (0 none, 1 low,
   2 medium, 3 high, 4 urgent). A `series` row does not have them.
   `loadByProject` is `[{projectId, minutes, eventCount}]` of busy time,
@@ -399,7 +399,7 @@ Manage projects with `manage_categories` (references/taxonomy.md §Projects).
 ## Workflow: schedule a block
 
 1. `get_schedule` (`from` = `to` = the day) to anchor `now`, `timezone`,
-   existing events, `days[].freeSlots`, and load. Read the relevant date range
+   existing events, `freeSlots` on each day, and load. Read the relevant date range
    for an overnight block or recurring routine.
 2. Resolve relative phrasing ("tomorrow", "after lunch") against that read.
    Choose a free span that fits the requested duration and window. Today's
@@ -422,7 +422,7 @@ Manage projects with `manage_categories` (references/taxonomy.md §Projects).
    To check proposed event ops first, use `write_events` with `dryRun:true`.
    Valid rows are `skipped`; nothing is written or reserved. See references/limits.md.
 5. Inspect each `results[]` row by its 0-based `index`. A successful
-   `write_events` create has `result.created`. Writes check conflicts again;
+   `write_events` create returns `created` in `result`. Writes check conflicts again;
    a `conflict` row includes `conflicts` and `nearestSlots`. Re-read and choose
    a fitting span before retrying. The batch is atomic by default: one failed
    op writes nothing and the other ops are `skipped`. Fix the failed op and
@@ -440,7 +440,7 @@ Manage projects with `manage_categories` (references/taxonomy.md §Projects).
 
 ## Workflow: find time
 
-1. `get_schedule` — `days[].freeSlots` plus area/type load give
+1. `get_schedule` — `freeSlots` on each day plus area/type load give
    availability; there is no separate free-slot tool.
 2. Place demanding work in the user's stated peak window and admin/shallow work
    in the trough.

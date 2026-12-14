@@ -186,7 +186,7 @@ that is not a Linear project fails with `not_found`.
 **Feed links are not visible.** MCP reads do not show which list or Linear
 project feeds a project. get_schedule `projects` has no `publishCalendarId`,
 and `integrations` calendars have no `projectId`. No MCP read lists Linear
-project ids. A task-list id is in `integrations.sources[].calendars[]`. Use
+project ids. A task-list id is in `calendars` under `integrations` `sources`. Use
 split, relink, and `publishCalendarId` only with a list or project that the
 user names. For a Linear relink with no known id, send the user to the app.
 The default list of a project shows only in a create or update row.

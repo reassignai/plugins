@@ -105,8 +105,8 @@ new item.
 
 | `calendarId` | Effect |
 |---|---|
-| a task list `id` | The item is also created as a task in that list. The id must be a writable task list from `integrations.sources[].calendars[]`. |
-| omitted | When the item has a `projectId` and that project has a default task list ("New tasks go to"), the server puts the item in that list. If that list cannot take a new item, the item stays in Reassign only. Else the item takes `integrations.defaultCalendarId`. A task list default creates a task for **every** plain capture. A calendar default publishes the item when it is placed. No default: Reassign only. |
+| a task list `id` | The item is also created as a task in that list. The id must be a writable task list from `integrations` (`sources` → `calendars`). |
+| omitted | When the item has a `projectId` and that project has a default task list ("New tasks go to"), the server puts the item in that list. If that list cannot take a new item, the item stays in Reassign only. Else the item takes `defaultCalendarId` from `integrations`. A task list default creates a task for **every** plain capture. A calendar default publishes the item when it is placed. No default: Reassign only. |
 | `null` | Reassign only, also when a default is set or the text names a list. |
 
 - On `capture_text` with no `calendarId`, the AI sends an item to a list only
@@ -127,11 +127,11 @@ new item.
 A parked block can record **where it came from**. Both fields are for material
 grabbed off a real page — not for an intention the user typed or dictated.
 
-- **`sourceUrl`** — the http(s) address the block was captured from, on
+- **`sourceUrl`** — the page address the block was captured from, on
   `capture` and `update`. It's provenance, not a note: the user sees a source
   chip they can click, and Reassign never parses it. `get_schedule` echoes it
   back. Only ever point it at the page the text actually came from — anything
-  else is a link the user clicks expecting one thing and gets another.
+  else sends the user to the wrong page.
 - **`enrich: true`** on a `capture` — Reassign's own AI cleans the capture up
   before it's saved: a better `name`, an estimated `durationMinutes`, and any
   `checklist` items the captured text spells out. The result lists the filled

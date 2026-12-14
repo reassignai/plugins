@@ -8,7 +8,7 @@ context, respect ownership, and pick the right event `kind`.
 ## Providers
 
 Twelve providers can be connected. `get_schedule`'s per-event `source` and each
-`integrations.sources[].provider` carry the key:
+`provider` under `integrations` `sources` carry the key:
 
 | `provider` | What it is | Notes |
 |---|---|---|
@@ -202,7 +202,7 @@ normal series model.
 - **Read.** `allDaySpan` is `{startDate, endDate, days, dayIndex}`. `endDate`
   is inclusive. `dayIndex` is the position of the read day, from 1. Each day
   of a read repeats the same bare `id`, and `start` / `end` are the hours of
-  that day. Use `allDaySpan.startDate` for the first day.
+  that day. Use `startDate` on `allDaySpan` for the first day.
 - **Ids.** Use the bare id. The server refuses an occurrence id
   `id@YYYY-MM-DD`. A change applies to all of the days. A new `start` on an
   `update` sets the new first day, so do not send back the `start` of a later
@@ -358,7 +358,7 @@ surface the `undoToken`.
 
 A created or edited event already follows the user's default calendar. Set a
 target only when the user names a calendar, and resolve its id from
-`integrations.sources[].calendars[]` first. A calendar id needs a plan with calendar sync
+`calendars` under `integrations` `sources` first. A calendar id needs a plan with calendar sync
 (the trial includes it).
 
 - On an occurrence id, `calendarId` and `mirrorCalendarIds` fork that day: only
