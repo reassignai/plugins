@@ -9,13 +9,13 @@ microtasks. There are no free/guest feature tiers or plan-based date horizons.
 A grant can outlive subscription access. When the plan becomes `none`, no
 tool runs:
 
-- The handshake, `tools/list`, and the resource reads still work.
-- A `tools/call` returns a plain text result with `isError: true`, not the
+- The handshake, the tool list, and the resource reads still work.
+- A tool call returns a plain text result with `isError: true`, not the
   `{"error": {code}}` envelope. The text says that nothing was read or
-  changed, and it gives a link that reactivates the plan. Give the user that
-  link, and do not call a Reassign tool again until the user says that the
+  changed, and gives a reactivation option for the plan. Share it with the
+  user, and do not call a Reassign tool again until the user says that the
   plan is active.
-- Any other request is HTTP 403, JSON-RPC error `code: -32600`, message
+- Any other request fails with status 403, JSON-RPC error `code: -32600`, message
   “Reassign needs an active subscription.”, with error `data`
   `{code:"permission", feature:"mcp"}`.
 
@@ -77,7 +77,7 @@ the same denied call cannot fix account access, scopes, or ownership.
 - A whole-tool failure uses `isError:true` and one text block. The text is
   the JSON envelope `{"error": {"code", "message", ...}}`, with optional
   diagnostics below, also for the prose tool `show_day`.
-  `_meta["reassign/error"].code` repeats the code when the client exposes it.
+  `_meta["reassign/error"]` repeats `code` when the client exposes it.
 - Arguments that fail a tool's input schema get the same JSON envelope, with
   code `validation` and `issues`. A bad op inside `ops` or a category array
   is a `validation` row instead. An old `includeBacklog`, `backlog*` key, or
@@ -96,10 +96,10 @@ the same denied call cannot fix account access, scopes, or ownership.
   less.
 - A rejected batch (no op applied) is the second `isError:true` shape. Its
   text is `{"error": {"code", "message"}, "timezone"?, "results"}`, so the rows
-  are still there. `error.code` is the code that the failed rows share, or
+  are still there. Top-level `error` carries the `code` that the failed rows share, or
   `batch_rejected` when they differ. `_meta` carries a code only when the rows
   share one. Mixed failures have no single remedy: inspect each row.
-- HTTP/JSON-RPC transport failures happen outside these tool envelopes.
+- Transport failures happen outside these tool envelopes.
 - Current tool schemas include neither `llm_model` nor `conversation_id`. Model
   capture is disabled, and a result has only its own content block. Refresh
   stale tool schemas and omit these fields from calls.
@@ -224,7 +224,7 @@ only when it is above 0.
 
 ## Stale connector catalogs
 
-Fresh `tools/list` is authoritative for the deployed catalog. `get_schedule`
+A fresh tool list is authoritative for the deployed catalog. `get_schedule`
 requires `from` + `to`; `send_feedback` requires `reports`. Old date/default
 forms and standalone feedback fields are not aliases. If the connector still
 lists removed names such as `schedule`, `confirm_schedule`, `manage_backlog`,

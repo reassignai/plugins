@@ -2,12 +2,6 @@
 
 Plan, edit, and review your day on Reassign's circular 24-hour calendar, with ADHD-friendly scheduling methods applied as concrete edits to your dial.
 
-## Install
-
-```text
-/plugin install reassign --marketplace reassignai/plugins
-```
-
 ## What's included
 
 - **Scheduling skill (`reassign-scheduling`)**: day and week planning, Inbox capture and triage, project next actions, microtasks, recurring routines, calendar sync rules, and past-day reflection.
@@ -24,9 +18,9 @@ The Reassign MCP server includes a `send_feedback` tool. The assistant uses it o
 
 ## Links
 
-- Website: [reassign.ai](https://reassign.ai)
-- Privacy policy: [reassign.ai/privacy](https://reassign.ai/privacy)
-- Documentation: [reassign.dev](https://reassign.dev)
+- [Website](https://reassign.ai)
+- [Privacy policy](https://reassign.ai/privacy)
+- [Documentation](https://reassign.dev)
 
 ## License
 

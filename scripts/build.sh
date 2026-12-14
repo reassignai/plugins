@@ -97,12 +97,43 @@ rm -rf "$ROOT/claude/skills" && cp -R "$ROOT/skills" "$ROOT/claude/skills"
 rm -f "$ROOT/claude/skills/package.json"
 
 # Claude Directory falls back to root README.md if claude/README.md is missing,
-# and rejects plugin/README text that instructs users to add an undeclared MCP server.
+# and rejects plugin/README text that instructs users to add an undeclared MCP server
+# or contains commands, download/network terms, or address-like dot notation.
 test -f "$ROOT/claude/README.md" || { echo "missing claude/README.md (required so directory scan does not fall back to root README.md)"; exit 1; }
 if grep -rn --include='*.md' -i -E "npx -y|pnpm add|npm i(nstall)? |claude mcp add|custom connector|api/mcp" "$ROOT/README.md" "$ROOT/claude/README.md" "$ROOT/claude/skills"; then
   echo "README.md or claude/ markdown contains MCP install/endpoint text that triggers Claude Directory DP_TAG_BOUNCE"
   exit 1
 fi
+if grep -rn -i -E "/plugin install|--[a-z]+" "$ROOT/claude/README.md"; then
+  echo "claude/README.md contains install commands or CLI options that trigger Claude Directory policy checks"
+  exit 1
+fi
+ROOT="$ROOT" node -e '
+  const { readdirSync, readFileSync } = require("fs"), { join, relative } = require("path");
+  const root = process.env.ROOT, base = join(root, "claude/skills");
+  const walk = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) => {
+    if (e.name.startsWith(".")) return [];
+    const p = join(d, e.name);
+    return e.isDirectory() ? walk(p) : e.name.endsWith(".md") ? [p] : [];
+  });
+  const bad = [];
+  for (const file of walk(base)) {
+    const rel = relative(root, file);
+    readFileSync(file, "utf8").split("\n").forEach((line, idx) => {
+      const dots = (line.match(/[A-Za-z0-9_\[\]"]+\.[A-Za-z]{2,}\b/g) || [])
+        .filter((x) => !x.endsWith(".md") && !/^e\.g$/i.test(x) && !/^\d/.test(x));
+      if (dots.length) bad.push(`${rel}:${idx + 1}: address-like dot notation (${dots.join(", ")})`);
+      if (/\bhttps?\b/i.test(line)) bad.push(`${rel}:${idx + 1}: "http(s)" text`);
+      if (/\btools\/(list|call)\b/.test(line)) bad.push(`${rel}:${idx + 1}: "tools/list" or "tools/call" path`);
+      if (/<[^>]+>@/.test(line)) bad.push(`${rel}:${idx + 1}: angle-bracket "@" token`);
+      if (/\bfetch\b/i.test(line)) bad.push(`${rel}:${idx + 1}: "fetch" word`);
+    });
+  }
+  if (bad.length) {
+    console.error("claude/skills contains text that triggers Claude Directory policy checks:\n" + bad.join("\n"));
+    process.exit(1);
+  }
+'
 
 echo "→ Validating skills/package.json"
 ROOT="$ROOT" node -e '

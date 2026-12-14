@@ -13,7 +13,7 @@ Only a past day can be confirmed with `review_day`; `discard` works on any day.
 
 ## Reading: `review` and `reflect` blocks
 
-Both ride the normal read tools — no separate fetch.
+Both ride the normal read tools — no separate call.
 
 - **Per-day `review` block** (on `get_schedule`, one per requested day): present
   **only once the day has been confirmed**. Carries `reviewedAt` and
