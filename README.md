@@ -98,7 +98,8 @@ node scripts/version.mjs set plugin 1.11.0
 
 ## Feedback tool
 
-The MCP server has a `send_feedback` tool. The assistant uses it only when you
+The MCP server has a `send_feedback` tool. Claude clients do not get it: send
+feedback from the Reassign app menu. Other assistants use it only when you
 ask it to send feedback, or after you agree to a bug report. Each report is a
 short description of one bug, one idea, or one other comment, in the words of
 the assistant. It does not send the conversation or your schedule. The report

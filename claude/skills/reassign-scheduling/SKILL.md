@@ -12,7 +12,7 @@ description: >-
   not for diagnosis or treatment.
 license: Apache-2.0
 metadata:
-  version: "1.28.1"
+  version: "1.28.2"
   author: Pogled Naprej d.o.o.
   category: productivity
 ---
@@ -562,7 +562,10 @@ references/limits.md for subscription access and how to read a refusal.
 
 ## Feedback
 
-Call `send_feedback` only when the user asks for it or agrees to it. If a tool
+Some clients do not list `send_feedback`, for example Claude. If the tool is not
+in the list, do not offer a report: tell the user to send feedback from the
+Reassign app menu. Call `send_feedback` only when the user asks for it or agrees
+to it. If a tool
 fails or Reassign cannot do a task, you can ask the user to agree to a bug
 report. Do not send a report on your own initiative. Put all the reports that
 the user agreed to in one call, with one report for each issue.
