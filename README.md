@@ -1,11 +1,8 @@
 # Reassign
 
-**Reassign: a circular 24-hour day planner. One capability, five package forms, one canonical skill.**
-
-Reassign plans, edits, and reviews your day on a circular 24-hour calendar. It
-applies ADHD-friendly time-management methods as concrete edits to the dial, not
-advice recited back at you. The same scheduling capability ships in several package
-forms, all backed by one canonical skill and the Reassign MCP.
+Plan, edit, and review your day on a circular 24-hour calendar.
+Reassign applies ADHD-friendly methods directly to the dial.
+All five packages use one scheduling skill and the Reassign MCP.
 
 ## Install
 
@@ -17,10 +14,10 @@ forms, all backed by one canonical skill and the Reassign MCP.
 | **Claude.ai / ChatGPT connector** | Install the Reassign plugin (it declares the connector), or see [reassign.dev](https://reassign.dev) |
 | **npm (any stdio MCP client)** | See [reassign.dev](https://reassign.dev) for the `@reassign/mcp` client shim |
 
-## What's inside
+## Contents
 
 ```
-plugins/                                  ← repo root = Agent Plugins root; claude/ = Claude plugin
+plugins/                                  ← Agent Plugins root
 ├── plugin.json                           ← Agent Plugins 1.0.0 manifest
 ├── mcp.json                              ← Agent Plugins MCP config (streamable-http)
 ├── .claude-plugin/
@@ -49,7 +46,7 @@ plugins/                                  ← repo root = Agent Plugins root; cl
 │           └── limits.md             ← subscription access, refusal codes, and retries
 ├── server.json                           ← Official MCP Registry entry
 ├── package.json                          ← npm client shim
-├── npm/reassign-mcp.js                   ← npm shim entry (not bin/: Cowork and apps refuse a top-level bin/)
+├── npm/reassign-mcp.js                   ← npm shim entry (Cowork and apps refuse a top-level bin/)
 ├── scripts/
 │   ├── build.sh                          ← validates manifests + version lockstep
 │   └── version.mjs                       ← reads/sets the two version trains
@@ -60,35 +57,31 @@ plugins/                                  ← repo root = Agent Plugins root; cl
 └── LICENSE
 ```
 
-The `skills/reassign-scheduling/` directory is the single source of truth. The
-Claude plugin reads a copy in `claude/skills/`: `scripts/build.sh` makes it, and
-CI fails if the copy is not committed. Never edit `claude/skills/` by hand.
+For skill changes, edit the source in `skills/reassign-scheduling/`.
+Run `scripts/build.sh` to copy it to `claude/skills/`. Never edit that copy by hand.
+CI requires the copy in the commit.
 
-`skills/package.json` makes `skills/` an installable package with no
-dependencies, `@reassign/skills`, installed by commit (see `skills/package.json`
-for the GitHub path format). The commit is the version, so the package version
-stays `0.0.0`. A new skill folder goes into its `files` list; `scripts/build.sh`
-checks it. The build does not copy `package.json` into `claude/skills/`.
+`skills/package.json` defines `@reassign/skills` without dependencies.
+Use its GitHub path format to install by commit. The commit identifies the version.
+Keep the package version at `0.0.0`. Add new skill folders to `files`.
+The build checks that list and excludes `package.json` from the Claude copy.
 
-### Two manifests, on purpose
+### Manifests
 
-The root `plugin.json`/`mcp.json` pair is [Agent Plugins
-1.0.0](https://agent-plugins.org/); `claude/.claude-plugin/plugin.json` + `claude/.mcp.json`
-is the Claude Code format. Clients auto-detect by manifest path and read exactly
-one pair, so both ship side by side. They are **not** copies of each other — the
-same endpoint is `"type": "streamable-http"` under the spec and `"type": "http"`
-for Claude Code, so `scripts/build.sh` checks each file's transport vocabulary
-separately — and cross-checks that the two still name the same servers at the
-same URLs, since a copy-paste and a one-sided URL move are both silent breaks.
+Clients detect one manifest pair by path. Both pairs ship together.
+The root pair uses [Agent Plugins 1.0.0](https://agent-plugins.org/) and `"type": "streamable-http"`.
+Claude Code uses the pair under `claude/` and `"type": "http"` for the same endpoint.
+Never copy one format over the other or change a URL on only one side.
+The build checks each transport and compares server names and URLs to detect silent failures.
 
 ### Versions
 
-Two independent trains, both checked by `scripts/build.sh`:
+The build checks two independent versions. All files of one version must match.
 
-| Train | Files | What it tracks |
+| Version | Files | Scope |
 |---|---|---|
-| `plugin` | `plugin.json`, `claude/.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`, `SKILL.md` and its copy in `claude/skills/` | the skill and its manifests |
-| `package` | `package.json`, `server.json` | the npm shim + registry entry, released on a `v*` tag |
+| `plugin` | `plugin.json`, `claude/.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`, `SKILL.md` and its Claude copy | Skill and manifests |
+| `package` | `package.json`, `server.json` | npm shim and registry entry, released on a `v*` tag |
 
 ```bash
 node scripts/version.mjs                 # print both
@@ -98,12 +91,10 @@ node scripts/version.mjs set plugin 1.11.0
 
 ## Feedback tool
 
-The MCP server has a `send_feedback` tool. The assistant uses it only when you
-ask it to send feedback, or after you agree to a bug report. Each report is a
-short description of one bug, one idea, or one other comment, in the words of
-the assistant. It does not send the conversation or your schedule. The report
-goes by email to the Reassign team. You get an acknowledgment email, at most one
-each UTC day.
+The assistant calls `send_feedback` only on request or with your consent to a bug report.
+It briefly describes one bug, idea, or comment per report in its own words.
+It excludes your conversation and schedule. Reassign sends reports to the team by email.
+You get at most one acknowledgment email per UTC day.
 
 ## Links
 

@@ -1,235 +1,231 @@
 # Areas, activity types, and projects
 
-The dial has two orthogonal classification axes for *what* an event is — plus a
-third, an event's **`kind`** (`blocking` / `non_blocking` / `reference`), for whether
-it occupies time. Kind is covered in references/calendars.md §Event kinds; this
-doc is the colour + texture axes, plus projects (§Projects). Get area, type,
-and kind right and the day reads at a glance; get them wrong and every block
-looks the same.
+An area identifies a part of life. An activity type identifies a mode of work.
+Independently, `kind` determines time use (calendars.md §Event kinds (the third axis)).
 
-- **Areas** = colour-coded categories (work, health, family, errands).
-  Each area has a name (≤60 chars) and a hex **color** — exactly lowercase
-  `#rrggbb`; another format is a `validation` error. An event belongs to
-  one area; the area's color fills its arc on the dial.
-- **Activity types** = tags rendered as **fill patterns** layered on the area
-  color (e.g. deep work vs meetings vs admin, all inside "Work"). Each has a name
-  (≤60 chars) and a `pattern`. Valid patterns:
-  `solid`, `hatch_r`, `hatch_l`, `cross`, `horizontal`, `vertical`, `grid`,
-  `dots`, `waves`, `chevron`.
-
-So **area = what color, activity type = what texture.** Color answers "which part
-of my life," pattern answers "what mode of work."
+- One area's `color` fills the event arc. Use a lowercase hex value `#rrggbb` or get `validation`.
+- An activity type adds a `pattern` over the color. Use `solid`, `hatch_r`,
+  `hatch_l`, `cross`, `horizontal`, `vertical`, `grid`, `dots`, `waves`, or `chevron`.
+- Each name accepts up to 60 characters.
 
 ## Creating them with `manage_categories`
 
-`manage_categories` takes `areas`, `activityTypes`, and/or `projects`, each an
-array of max 50 ops (projects: §Projects):
+Send `areas`, `activityTypes`, `projects`, or `projectSections` together or separately,
+up to 50 ops per array. Use these area ops. For types, substitute `pattern` for `color`.
 
-- Area: `{op:"create", name, color?}` / `{op:"update", id, name?, color?,
-  order?}` / `{op:"delete", id, reassignToId?: id | null}`. Omit `color` to let
-  Reassign auto-pick.
-- Activity type: same shape but `pattern` instead of `color`.
+- `{op:"create", name, color?}`. Omit `color` for automatic choice.
+- `{op:"update", id, name?, color?, order?}`
+- `{op:"delete", id, reassignToId?: id | null}`
 
-The batch is **atomic by default** — if any op is invalid, nothing is written;
-set `partial:true` for best-effort. A call with no op fails with `validation`
-"Provide at least one area, activity-type or project op." The response has the
-row arrays `areas` and `activityTypes`, and `projects` when the call sent
-project ops (§Projects). Each array is indexed on its own input array. A create
-or update row is the `created`/`updated` object `{id, name, color | pattern}`.
-A delete row lists `deletedIds`. The first id is the id that you sent. When a
-shared default has a user copy, a delete of either one lists both ids
-(§Deleting safely).
-When `reassignToId` is an id, the row also has `movedEvents`, the number of moved
-events. A `create` or a rename into a name that an entry of the same kind
-already has fails with `conflict`. The match ignores case, accents, and extra
-spaces. The message gives the id of the existing entry: reuse it, or pick a
-different name. A project name has a different rule (§Projects).
+The batch defaults to atomic. Use `partial:true` to keep successes.
+A call without ops gives `validation` "Provide at least one area, activity-type, project or project section op."
+Each result array uses its own input indexes. Expect `areas` and `activityTypes`.
+Expect `projects` and `projectSections` only for arrays with ops.
 
-**Create first, then reference.** You cannot attach an event to an area that
-doesn't exist yet. Sequence:
+A create or update returns `created` or `updated` with `{id, name, color | pattern}`.
+A delete lists `deletedIds`, input id first. For a shared default with a user copy,
+either delete lists both. With a target id, `movedEvents` counts events that moved.
 
-1. `manage_categories` to create the area (and any new activity type), capture
-   the returned ids.
-2. `write_events` referencing those ids by `areaId` / `activityTypeId`. There
-   is no reference by name; look up an existing id in the `areas` and
-   `activityTypes` lists of `get_schedule`.
+A create or rename that duplicates a name within one kind gives `conflict`.
+The check ignores case, accents, and extra spaces. Reuse the id in the message
+or choose another name. Projects differ (§Projects).
+
+Read `areas` and `activityTypes` from `get_schedule`. Create absent categories
+with `manage_categories` first. Use returned ids in `write_events` with
+`areaId` and `activityTypeId`. Names cannot replace ids.
 
 ## Manual choices and AI classification
 
-Native event creates preserve the caller's `kind`, including default
-`blocking`, and explicit non-null `areaId` / `activityTypeId` choices. Missing
-categories may still be filled asynchronously. On create, `null` for either
-category is equivalent to omission and remains eligible for AI filling.
-For a native event (no calendar), the AI always picks an area and an activity
-type for an unset field; it has no "none" answer. So a create with no area
-usually gets one. To keep a category empty, clear it with `null` on an update
-after the create. Inbox items keep the "none" answer.
+Native creates protect `kind` (even default `blocking`) and explicit non-null
+`areaId` and `activityTypeId`. For either category on create, `null` and omission both permit later AI classification.
+For a native event without a calendar, the AI must choose an area and type for unset fields.
+A create without an area usually gets one. Inbox items allow "none".
 
-On a native event update, explicit choices stay manual, even when reselecting
-the current AI value. `areaId:null` / `activityTypeId:null` preserves deliberate
-emptiness, even when already empty. Omitted fields retain their existing
-ownership; a successful undo restores prior ownership. Inbox category updates
-also preserve explicit clears.
+AI can fill an empty `projectId` on native events or Inbox items.
+The area then follows the project. AI respects project clears and never replaces a project.
+A manual area limits the choice to projects of that area. AI assigns no project to imports or task app items.
 
-`classification_pending` means the write queued classification for eligible
-fields, not permission to overwrite these manual choices. Re-read when the
-resulting categories matter; do not fill a deliberately cleared category just
-to make the plan look complete.
+On native updates, explicit choices remain manual even if they repeat an AI value.
+Use `areaId:null` or `activityTypeId:null` after creation to preserve an empty field,
+even if already empty. Inbox updates also respect clears.
+Omission keeps ownership. Successful undo restores prior ownership.
+
+`classification_pending` signals a queue for eligible fields only.
+Reread if categories matter. Never fill deliberate gaps for appearance.
 
 ## Editing globals forks them
 
-Some areas/types are shared global defaults. Editing one **forks it into the
-user's own copy**, so the returned id may differ from the one you passed — each
-result reports the effective id (and `forkedFrom`). Always read the id back from
-the response rather than assuming it's unchanged. The fork also takes the
-links of the user's events, Inbox items, trackers, and (for an area) projects.
-It also replaces the global id in the `accepts` of each group (time shield) of
-the user.
-A write that still sends the global id in `areaId`, `activityTypeId`, or
-`accepts` links to the fork of the user.
-This applies to `write_events`, `manage_inbox`, and `reassignToId`.
+An edit to a shared area or type creates a personal copy.
+Read the effective id and `forkedFrom` from the result. The id can change.
+The copy takes the user's event, Inbox, tracker, and group `accepts` links,
+plus project links for areas. Old global ids in `areaId`, `activityTypeId`,
+or `accepts` resolve to the copy for `write_events`, `manage_inbox`, and `reassignToId`.
 
 ## Deleting safely
 
-You can delete the user's own entries and the shared defaults. A delete of a
-shared default, or of the user's copy of it, hides the default for this user
-only. A hidden entry is not in the `areas` and `activityTypes` of
-`get_schedule`. An event write that names it fails with `not_found`.
+You can delete personal entries and shared defaults.
+Deletion of a default or personal copy hides the default for this user only.
+`get_schedule` omits hidden entries from `areas` and `activityTypes`.
+Event writes that name them give `not_found`.
 
-If a live event, an Inbox item, an active tracker, a calendar default, or (for
-an area) a live project uses the entry, a delete without `reassignToId` fails
-with `validation`. The error
-has `usage` (`{events, inboxItems, trackers, calendars, projects?}`) and
-`reassignTargets` (`[{id, name}]`). For a shared default or its copy, the counts
-cover both ids; deleted events and archived trackers are excluded. An archived
-project does not count in `projects`. Show the counts and ask where the items
-go if the user has not already specified that choice. `reassignToId: "<id>"`
-moves the links (and the projects of an area), and `reassignToId: null` clears
-them (the projects then have no area).
-Include the user's choice in the first delete when it is already known.
-An entry with no live links needs no `reassignToId`.
+Live events, Inbox items, active trackers, calendar defaults, and live projects
+(for areas) require `reassignToId` on delete. Otherwise `validation` gives
+`usage` (`{events, inboxItems, trackers, calendars, projects?}`) and `reassignTargets` (`[{id, name}]`).
+Counts cover both default and copy ids. They exclude deleted events and archived trackers or projects.
 
-A group `accepts` id is not a live link: it does not block a delete. A shield
-that loses its last id becomes `{}`, which accepts any task. For the effect on
-each group `accepts`, see groups.md §Taxonomy effects.
+Show counts and ask for any missing choice. Send known choices on the first delete.
+`reassignToId:"<id>"` moves links, even area links on projects.
+`reassignToId:null` clears them. Without live links, you can omit `reassignToId`.
+A group `accepts` id never blocks deletion. A shield that loses its last id becomes `{}` and accepts any task
+(groups.md §Taxonomy effects).
 
-When an undo receipt is recorded, its `undoToken` (30-minute window) reverses
-the whole call (references/limits.md). The undo brings back the entry or the
-hidden default. It also restores each link and each group `accepts` that the
-delete changed. The undo is `stale` when such a group changed after the delete.
-Surface the `undoToken`.
+Show the returned `undoToken`. It reverses the call within 30 minutes (limits.md).
+Undo restores the entry or hidden default, links, and shields.
+A later change to an affected group makes undo `stale`.
 
 ## Projects
 
-A project is a named goal, optionally under one area. It has no colour (the
-dial uses the area colour), no shared default, no fork, and no `reassignToId`.
-Link an event or an Inbox item with `projectId` on write_events or manage_inbox.
-Find the ids in the get_schedule `projects` lookup.
-
-The `projects` ops run after the area and type ops of the same call, in the
-same transaction:
+A project names a goal with an optional area. It has no shared default, fork, or `reassignToId`.
+The dial uses the area color. App lists can use the project `icon` and `color`.
+`projects` ops follow area and type ops in the same transaction.
 
 - `{op:"create", name (1-60), areaId?, id?}`. A new project has no default list.
 - `{op:"update", id, name?, areaId? (null = no area), publishCalendarId? (null
-  = off), order?, archived?}`. An update with no field fails with `validation`
-  "Provide a new name, areaId, order, archived and/or publishCalendarId to
-  update."
+  = off), icon?, color?, order?, archived?}`. The input schema lists the `icon`
+  names. `color` is lowercase `#rrggbb`. `icon: null` gives the default "#",
+  and `color: null` gives the area color. An update with no field fails with
+  `validation` "Provide a new name, areaId, order, archived, publishCalendarId,
+  icon and/or color to update."
 - `{op:"delete", id}`.
-- `{op:"split", id, linkId}` and `{op:"relink", id, linkId}` (below).
+- `{op:"split", id, linkId}` and `{op:"relink", id, linkId, archiveEmpty?}`
+  (below).
 
-A `projects` row array comes back only when the call sent project ops:
+Only calls with project ops return the `projects` row array.
 
 | Op | Row |
 |---|---|
-| create | `created {id, name, areaId, publishCalendarId}` |
-| update | `updated {id, name, areaId, archived, publishCalendarId}` |
+| create | `created {id, name, areaId, publishCalendarId, icon, color}` |
+| update | `updated {id, name, areaId, archived, publishCalendarId, icon, color}` |
 | delete | `{deletedIds}` |
 | split | `split {id, name, areaId, fromId, linkId, movedItems}` |
-| relink | `relinked {id, fromId, linkId, movedItems, noop?}` |
+| relink | `relinked {id, fromId, linkId, movedItems, noop?, archivedFrom?}` |
 
 `noop:true` on a relink means no change and no undo receipt.
 
-**Name.** A project name is unique among all live projects of the user, in any
-area. The match ignores case and extra spaces, but NOT accents. A clash fails
-with `conflict` "A project named <Name> exists in <Area>." (`No area` for no
-area; a concurrent write gives "A project named <Name> exists."). The message has
-no id: find the project in get_schedule `projects`. An archived project holds
-no name, so an unarchive into a taken name gets the same `conflict`.
+**Name.** The user's live project names must be unique, even across areas.
+The check ignores case and extra spaces but respects accents.
+A duplicate gives `conflict` `"A project named <Name> exists in <Area>."`.
+Without an area, expect `No area`. A concurrent write gives `"A project named <Name> exists."`.
+Find the id in `get_schedule` `projects`. Archived names remain available.
+Restoration can cause the same `conflict`.
 
-**Archive.** `archived:true` keeps the links of the project. The project stays
-in get_schedule `projects` with `archived: true`, and new links to it fail.
-`archived:false` restores it.
+**Archive.** `archived:true` keeps links and lookup visibility but blocks new links.
+`archived:false` restores the project.
 
-**Delete.** A delete clears the project link on its Inbox items and events.
-They keep their area. A delete of a project that a synced task list feeds
-fails with `conflict` "Link the task list to a different project first." A
-delete of a project that a Linear project feeds fails with `conflict` "Link
-the Linear project to a different project first, or archive this project."
+**Delete.** Deletion clears event and Inbox project links, keeps areas, and removes sections.
+A synced task list that feeds the project causes `conflict` "Link the task list to a different project first."
+A Linear feed gives `conflict` "Link the Linear project to a different project first, or archive this project."
 Offer an archive instead.
 
-**Default list.** `publishCalendarId` sets the task list for a new Inbox item
-of the project, when the item names no list. It must be a live, writable task
-list that feeds the project and can take a new item. Else the op fails with
-`not_found` "Task list not found, not writable, or not a list of this
-project." A malformed id fails with `not_found` "Task list not found or not
-writable."
+**Default list.** `publishCalendarId` selects the list for new project Inbox items without a list.
+Use a live writable task list that feeds the project and accepts new items.
+Otherwise expect `not_found` "Task list not found, not writable, or not a list of this project."
+A malformed id gives `not_found` "Task list not found or not writable."
 
-**Split and relink.** `split` moves one task list or Linear project
-(`linkId`) that feeds `id` to a new project "{list name} ({Provider})" in the
-same area (" 2" on a taken name). Its Inbox items move too, and later syncs
-keep it there. A wrong `linkId` fails with `not_found` "Task list or Linear
-project not found, or it does not feed this project." `relink` points one
-Linear project (`linkId`) at the live project `id`, with its Inbox items. A
-task list changes its project in its list settings in the app. A `linkId`
-that is not a Linear project fails with `not_found`.
+**Split and relink.** Use `linkId` for one task list or Linear project.
+`split` moves it from `id` to a new project "{list name} ({Provider})" in the same area.
+A duplicate name gets " 2". Later syncs preserve the move. A wrong `linkId` gives
+`not_found` "Task list or Linear project not found, or it does not feed this project."
+`relink` directs the feed to live project `id`. Use a task list or Linear project that belongs to the user.
+An unknown or unowned `linkId`, a calendar, or a Linear team gives `not_found`.
 
-**Feed links are not visible.** MCP reads do not show which list or Linear
-project feeds a project. get_schedule `projects` has no `publishCalendarId`,
-and `integrations` calendars have no `projectId`. No MCP read lists Linear
-project ids. A task-list id is in `integrations.sources[].calendars[]`. Use
-split, relink, and `publishCalendarId` only with a list or project that the
-user names. For a Linear relink with no known id, send the user to the app.
-The default list of a project shows only in a create or update row.
+Both ops move Inbox items and dial events. `movedItems` counts only Inbox items.
+No task moves in the provider app. Items lose their sections.
+The old project loses its default list if that list moves.
+For relink, `archiveEmpty:true` archives an empty former project and returns `archivedFrom:true`.
+A section counts as content.
 
-**Undo.** The same `undoToken` also reverses the project ops of the call. It
-removes a created project, restores a changed or deleted project and its
-links, and reverses a split or a relink. In the undo result, an undone create
-or split counts in `removed`; the other project steps count in `restored`. A
-project undo fails with `stale` when the state changed since:
+**Visibility.** MCP reads hide feed links. `projects` omits `publishCalendarId`.
+Only create and update rows show the default list.
+`integrations` → `sources` → `calendars` gives task list ids without `projectId`.
+No MCP read lists Linear project ids.
+Use `split`, `relink`, and `publishCalendarId` only for lists or projects the user names.
+For a Linear relink without a known id, direct the user to the app.
 
-- an event, an Inbox item, a calendar, or a Linear project now links a
-  project that the write created;
-- a split or relinked link now feeds another project, or the old project is
-  gone or archived;
-- another live project now holds the restored name.
+**Undo.** The call's `undoToken` reverses project ops, restores links and sections,
+and reverses splits and relinks. A create or split counts in `removed`, other ops in `restored`.
+Undo gives `stale` in these cases.
 
-A rename of the relink target does not make the relink undo stale. A gone
-parent area restores as no area.
+- An event, Inbox item, section, calendar, or Linear project now links to a project the call created.
+- A split or relink now feeds another project, or the former project disappeared or entered the archive.
+  Undo restores a project that `archiveEmpty` archived unless a live project took its name.
+- Another live project holds the name to restore.
 
-The tool description of manage_categories omits `publishCalendarId`, and the
-`archived` field text says that an archived project "leaves the lookups".
-Follow the behaviour above: the update accepts `publishCalendarId`, and the
-lookup keeps an archived project.
+A new name on the relink target does not cause `stale`. A lost parent area restores as no area.
+
+### Project sections
+
+Only Inbox items have sections. A section stays in one project.
+Section ops follow project ops. A project holds at most 100 sections.
+
+- `{op:"create", projectId, name (1-60), order?, id?}` puts a new section last.
+  An archived project gives `validation`.
+- `{op:"update", id, name?, order?}` without either field gives
+  `validation` "Provide a new name and/or order to update."
+- `{op:"delete", id}` leaves items in the project without a section.
+
+Expect `created` or `updated` with `{id, projectId, name, order}`, or `{deletedIds, movedItems}`.
+No read lists sections, even `get_schedule` `projects`.
+Only section writes and Inbox items show section ids.
+Read all `inboxProjectId` pages for `projectSectionId` and `projectSectionName` before creation.
+Empty sections remain invisible, so names can repeat. `manage_inbox` returns only `projectSectionId`.
+
+The same `undoToken` reverses section ops.
+Undo gives `stale` if an Inbox item now uses a new section or a deleted section lost its project.
 
 ### Links on events and Inbox items
 
-- **Area follow.** The main rule is in SKILL.md §Projects and priority. A
-  linked project with no area keeps the current area of the row. This rule
-  also applies to an occurrence id and to `scope:"future"`. The Inbox AI does
-  not fill the area of an item that has a project.
-- **Forks and moves.** An occurrence fork inherits the series project and
-  priority; `shift` keeps them. An unlink op (`calendarId:null`) may carry both.
-  On an occurrence id or `scope:"future"`, `priority: 0` and `projectId: null`
-  clear the value on that part only.
-- **Undo.** One undo restores the project, the priority, and an area that the
-  project set.
+`get_schedule` lists `projects` as `[{id, name, areaId, archived?:true}]`.
+A null `areaId` means no area. Daily `events`, `find_event` hits, write echoes,
+and Inbox items carry `projectId` (null if absent) and `priority`.
+A `series` row has neither. Inbox items also carry `projectSectionId`.
+
+`loadByProject` gives busy time as `[{projectId, minutes, eventCount}]`, most minutes first.
+`projectId:null` groups work without a project.
+Reads of 2 or more days add top-level totals. A cross-midnight event counts once
+in `eventCount` with minutes from each day.
+
+The Inbox editor offers priority. The event editor lacks it.
+Use digit keys on a selected event or a final sigil on a create line.
+
+| App key | Sigil | `priority` |
+|---|---|---|
+| 1 (`p1`) | `!!!!` | 4 urgent |
+| 2 (`p2`) | `!!!` | 3 high |
+| 3 (`p3`) | `!!` | 2 medium |
+| 4 (`p4`) | `!` | 1 low |
+| 0 | | 0 none |
+
+MCP cannot parse sigils in names or `capture_text`. Remove them and send `priority`.
+`capture_text` shares one priority across items. For different priorities, use separate `capture` ops.
+
+- `write_events` create/update and `manage_inbox` capture/capture_text/update
+  accept a live `projectId` and `priority` (0–4, never `null`).
+  Omission means no project and 0 on creation or capture. Updates keep omitted fields.
+  `projectId:null` clears the project and keeps the area. An empty `projectId` string gives `validation`.
+- A project link sets its area even over a manual choice, unless the same op supplies `areaId`.
+  A project without an area keeps the row's area. This includes occurrences and `scope:"future"`.
+  Inbox AI leaves the area alone on items with a project.
+- An occurrence fork inherits the series project and priority. `shift` keeps both. An unlink (`calendarId:null`) accepts both.
+  On an occurrence or future split, `priority:0` and `projectId:null` clear only that part.
+  Undo restores both and any area the project set.
+- Unknown, unowned, or archived projects give `not_found` `No live project with id "<id>".`
+  A concurrent write gives `Project not found.` Reread `projects` or ask the user to restore with `archived:false`.
+  Archived links survive `schedule`, `park`, series copies, and undo.
+- See calendars.md §Providers for linked task moves and `read_only` refusals.
 
 ## Practical mapping
 
-- Keep areas few and high-contrast in color — they're the day's coarse legend.
-- Use activity types to distinguish *modes* within an area (deep `dots` vs
-  meetings `hatch_r` vs admin `horizontal`) so peak/trough placement
-  (adhd-methods.md §Chronotype / energy placement) is visible on the dial.
-- When a user describes a new kind of work, decide first: is it a new **life
-  area** (new color) or a new **mode** of an existing area (new pattern)? Don't
-  spawn a new area for what is really a new activity type.
+Use a few high-contrast area colors for life areas. For new work modes, add types within the area.
+Show peak and trough placement with patterns such as `dots` for deep work,
+`hatch_r` for meetings, and `horizontal` for admin (adhd-methods.md §Chronotype / energy placement).

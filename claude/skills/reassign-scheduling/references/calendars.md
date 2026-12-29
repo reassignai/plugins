@@ -1,101 +1,92 @@
 # Connected calendars, sync, and event kinds
 
-Reassign is dial-first, but a user can connect an external source and get
-**two-way sync**: imported events appear on the dial, and edits to linked events
-flow back to the provider. Most of this is automatic — your job is to read the
-context, respect ownership, and pick the right event `kind`.
+Imports appear on the dial. With two-way sync, edits return to the provider.
+Read the context, check ownership, and choose the event `kind`.
 
 ## Providers
 
-Twelve providers can be connected. `get_schedule`'s per-event `source` and each
-`integrations.sources[].provider` carry the key:
+`get_schedule` uses these 12 keys in event `source` and in `provider`
+under `integrations` → `sources`.
 
 | `provider` | What it is | Notes |
 |---|---|---|
 | `google` | Google Calendar | full two-way calendar sync |
 | `microsoft` | Outlook Calendar | full two-way calendar sync |
 | `apple_calendar` | Apple Calendar | two-way sync through the iPhone (§Apple sources) |
-| `caldav` | CalDAV (iCloud, Fastmail, Nextcloud, other CalDAV servers) | two-way calendar sync; no push, so Reassign reads changes about every 10 minutes |
+| `caldav` | CalDAV (iCloud, Fastmail, Nextcloud, other CalDAV servers) | Two-way sync without push. Reassign reads changes about every 10 minutes. |
 | `todoist` | Todoist (task app) | projects surface as calendars |
 | `google_tasks` | Google Tasks (task app) | lists surface as calendars |
 | `microsoft_todo` | Microsoft To Do (task app) | lists surface as calendars |
 | `linear` | Linear (task app) | only issues assigned to the user, in the selected teams |
 | `ticktick` | TickTick (task app) | lists surface as calendars |
-| `apple_reminders` | Apple Reminders (task app) | lists surface as calendars; sync goes through the iPhone (§Apple sources) |
+| `apple_reminders` | Apple Reminders (task app) | Lists appear as calendars. Sync uses the iPhone (§Apple sources) |
 | `apple_health` | Apple Health | one-way, read only, through the iPhone (§Health sources) |
 | `google_health` | Google Health | one-way, read only (§Health sources) |
 
-A provider "project" or list (a Todoist project, a TickTick list) is not a
-Reassign project (`projectId`), but each list can feed a Reassign project. Keep
-the two meanings apart when you talk to the user.
+Distinguish provider lists and projects from Reassign projects (`projectId`) for the user.
+Each synced task list or Linear project feeds a Reassign project.
+New imports take that project and its area if present.
 
-The rules below are provider-agnostic. Task apps share these behaviors:
+### Task sync
 
-- **A task-linked event is a one-off.** Reassign does not translate a local
-  recurrence into a provider series. Todoist, TickTick, and Apple Reminders
-  store a date and a time. Google Tasks, Microsoft To Do, and Linear store a
-  date only; the time and the length live only in Reassign.
-- **Task completion.** A reflect mark on a task-linked event mirrors to the
-  task's lifecycle: `kept` completes the task, `skipped` reopens it. See
-  references/reflection.md. A read event has `taskDone: true` when its linked
-  task (or the task of its series) is closed. This can be true with no
-  `reflect` mark, for example after "Mark task as done" in the app.
-- **One rule places a task.** A task with no date, or with a date only, lands
-  in the Inbox. A task with a date and a time (Todoist, TickTick, Apple
-  Reminders) goes on the dial at that time. Undated tasks are
-  imported only when the user turns that on for the list or team. A new Apple
-  Reminders list has it on by default. The due date
-  becomes the item's `plannedDate` (a due + later deadline becomes its
-  `plannedDate`…`plannedUntil` window).
-- **Title, notes, due date, and completion sync both ways**, with these
-  differences for the planned date of an Inbox item:
-  - Every task app: a `manage_inbox` `update` of `plannedDate` or
-    `plannedUntil` writes back to the task app.
-  - A recurring task: the date is provider-owned. An update of it is refused
-    with `read_only` (not an access problem; do not offer an upgrade). The
-    user changes the date in the task app.
-- **Priority syncs both ways** (0 none to 4 urgent) with Todoist, TickTick,
-  Linear, and Microsoft To Do. Google Tasks and Apple Reminders do not sync a
-  priority. A remote change since the last sync wins: Reassign does not
-  overwrite a priority that changed in the task app.
-- **A list feeds a project.** Each synced task list or Linear project feeds a
-  Reassign project. A new imported item takes that project, and its area when
-  the project has one.
-- **A project change moves the task.** A project change on a task-linked
-  Inbox item moves the task in the same account. The task stays when its list
-  (or Linear project) already feeds the new project. Else it goes to the one
-  list of that project for that account. When 2 or more lists feed it, it goes
-  to the "New tasks go to" list of the project. A Linear issue goes to the one
-  open Linear project of its team that feeds the new project. Todoist,
-  TickTick, Google Tasks, and Apple Reminders move the task natively; Microsoft
-  To Do recreates it in the new list.
-  - Any other case fails with `read_only` and a reason, for example
+A task-linked event is a one-off. Reassign never converts a local repeat into a provider series.
+Todoist, TickTick, and Apple Reminders store dates and times.
+Google Tasks, Microsoft To Do, and Linear store only dates.
+For those three, Reassign alone stores time and duration.
+
+- **Import.** Tasks with a date and time go on the dial at that time.
+  Date-only and undated tasks enter the Inbox. Undated tasks arrive only when the user turns that on
+  for the list or team. A new Apple Reminders list has it on by default.
+  The due date sets `plannedDate`. A later deadline sets `plannedUntil`.
+- **Updates.** Title, notes, due date, and completion sync both ways.
+  In each task app, `manage_inbox` `update` writes `plannedDate` or `plannedUntil` back to the linked task.
+  The provider controls recurring dates. Changes give `read_only`.
+  Direct the user to the task app. Never suggest an upgrade.
+- **Completion.** A closed linked task on the event or series gives `taskDone:true`
+  even without `reflect`. The app action "Mark task as done" can cause this.
+  See reflection.md §Linked tasks for `kept`, `skipped`, and `changed`.
+- **Priority.** Todoist, TickTick, Linear, and Microsoft To Do sync priority both ways
+  (0 none to 4 urgent). Google Tasks and Apple Reminders do not.
+  A remote change since the last sync wins.
+- **Project changes.** A project change on a linked Inbox item moves the task in the same account.
+  The task stays in its list or Linear project if that already feeds the new project.
+  Otherwise it moves to the project's sole list for that account.
+  With 2 or more lists, it moves to the project's "Create tasks in" list.
+  A Linear issue moves to the one open Linear project of its team that feeds the new project.
+  Todoist, TickTick, Google Tasks, and Apple Reminders move tasks directly.
+  Microsoft To Do recreates the task in the new list.
+- **Project refusals.** Other moves give `read_only` with a reason in the user's language.
+  Possible messages include
     `This project has no <Provider> list for this account.`,
-    `This project has 2 or more <Provider> lists. Set "New tasks go to" in project settings.`,
-    `<Provider> tasks cannot move to another project.`, or
+    `This project has 2 or more <Provider> lists. Choose a list under “Create tasks in” in project settings.`,
+    `<Provider> tasks cannot move to another project.`,
     `This project has no Linear project for the <team> team.`, or
-    `This project has 2 or more Linear projects for the <team> team. Unlink one.`
-  - A `write_events` project change on a placed task-linked event that needs
-    a move fails with `read_only`:
-    `A scheduled task keeps the project of its list. Change the project in the Inbox.`
-  - The server never refuses `projectId: null` (no project). This `read_only`
-    is not an access problem: relay the reason, and do not offer an upgrade.
-- **Place and move write the slot back.** A `schedule` or a move of a linked
-  block writes its date to the task app. Todoist, TickTick, and Apple
-  Reminders also get the time. A recurring block, and a second work session of
-  a task, write no date. A place or a move never completes the task.
-- **The task app moves the block.** A new date or time in the app moves the
-  block there. A cleared time (a date-only app: a cleared date) sends the task
-  to the Inbox. A date-only app keeps the time and the length of the block.
-- **TickTick limits.** The TickTick API cannot reopen a task, so a `skipped`
-  mark does not reopen it; the user reopens it in TickTick. A recurring
-  TickTick task cannot lose its dates from Reassign: complete it or change its
-  schedule in TickTick. Completed TickTick history cannot change the current
-  task.
-- **Linear limits.** A task delete moves a Linear issue to the Linear trash
-  (inbox.md). A team can map
-  estimate points to hours. The user sets this in the app, and the Inbox
-  duration then follows the estimate. `get_schedule` does not show it.
+    `This project has 2 or more Linear projects for the <team> team. Move one to its own project.`
+- A `write_events` project change that requires a task move on a placed event gives `read_only`.
+    `A scheduled activity keeps the project of its list. Change the project in the Inbox.`
+- The server always accepts `projectId:null` to clear the project.
+  A project move refusal does not indicate an access problem. Relay the reason. Never suggest an upgrade.
+- **Placement.** `schedule` and moves send the date to the task app.
+  Todoist, TickTick, and Apple Reminders also get the time.
+  Recurring blocks and second work sessions for a task send no date.
+  Neither placement nor movement completes a task.
+- **Remote edits.** A new provider date or time moves the block.
+  A date-only app preserves time and length. Removal of the time
+  (or date in a date-only app) returns the task to the Inbox.
+- **TickTick.** The API cannot reopen a task, even after `skipped`.
+  The user reopens it in TickTick. Reassign cannot remove dates from a recurring TickTick task.
+  Complete it or change its schedule in TickTick. Completed history cannot change the current task.
+- **Linear.** Task deletion sends the issue to the Linear trash (inbox.md).
+  The user can map team estimate points to hours in the app.
+  Inbox duration then follows the estimate. `get_schedule` omits the map.
+
+## Remove an account
+
+Only the user can remove an account in the app.
+Removal deletes imported events and items, and the copies of those events on other calendars.
+It keeps events the user made in Reassign. Calendar accounts cannot keep imports.
+For Todoist, TickTick, Google Tasks, and Microsoft To Do, the app can keep the imported activities.
+Those activities lose their links and show `source:"reassign"`. Kept recurring tasks no longer repeat.
 
 ## Apple sources
 
@@ -103,343 +94,267 @@ The Reassign iPhone app syncs `apple_calendar`, `apple_reminders`, and
 `apple_health`. One iPhone syncs each provider. The source `account` is the
 device name.
 
-- **Delivery is later.** The server stores a write at once and gives it to the
-  iPhone. The change reaches Apple when the iPhone syncs. Do not tell the user
-  that it is in Apple Calendar or Reminders yet.
-- **No iPhone.** When no iPhone syncs a source, an op that names its calendar
-  as a new `calendarId` or copy fails with `read_only`. Tell the user to open
-  the Reassign app on the iPhone. The `integrations` read can still show
-  `writable: true` on that calendar. `defaultCalendarId` is absent for it.
-- **Inbox with no iPhone.** A `capture` that names that Reminders list fails
-  with `validation`. A `capture` with no `calendarId` stays in Reassign only, so
-  do not report a task.
-- **Not writable.** Birthday and subscribed calendars are never writable.
+- **Delivery.** The server stores writes immediately. Apple receives them when the iPhone syncs.
+  Do not claim delivery to Apple Calendar or Reminders yet.
+- **No iPhone.** Without a phone to sync the source, a new `calendarId` or copy
+  target gives `read_only` even if `integrations` shows `writable:true`.
+  `defaultCalendarId` omits it. Tell the user to open Reassign on the iPhone.
+  A `capture` for that Reminders list gives `validation`.
+  Without `calendarId`, the capture stays local. Never report a task.
+- **Restrictions.** Birthday and subscribed calendars never permit writes.
 
 ## Health sources
 
 `apple_health` and `google_health` paint sleep, workouts, and mindful sessions
 as events. The three calendars are Sleep, Workouts, and Mindful.
 
-- **Read only.** A health event has `readOnly: true`, and no health calendar is
-  writable. Do not edit, move, delete, or unlink it (`calendarId: null`). A
-  `checklist` op and a past-day `reflect` mark stay allowed. To change the
-  record, the user goes to Apple Health or Google Health. MCP cannot connect a
-  health source.
-- **Kind.** A sleep or nap event is always `blocking` (§Event kinds). The
-  import policy sets the `kind` of a workout or mindful event (§Import
-  policies). Read the `kind`.
-- **Area and type.** The AI classifier does not read a health event. A new
-  health calendar gets the fixed area Self and the fixed type Recharge (or the
-  user's renamed copy). When the user removed that category, the calendar gets
-  none. The user can change both in the app.
-- **Show on dial.** The user can turn off "Show on dial" for a health
-  calendar. The day sync then paints no events from that calendar. A night
-  that is not on the dial is thus not proof that no record exists.
-- **Score.** A health event that is not `reference` counts in the day adherence,
-  like any other event. An unmarked one counts as kept.
-- **Past days change.** A health record paints yesterday, today, or a day in the
-  last 14 days. A past day can therefore get new events later. Re-read it.
-- **One record, one block.** A record with a clear match on a planned block does
-  not paint a second event. The block can get actual times
-  (reflection.md §Health actual times). An unclear match paints its own event,
-  so a health event can sit next to a planned block.
-- **Stage totals.** The `notes` of a painted night can hold sleep stage totals.
-  Do not interpret them as a diagnosis.
-- **Third-party AI clients.** An OAuth client that is not a client-bound
-  Reassign app sees health events only when the user turns on
-  the Health sharing for AI setting in the app. MCP cannot read or change this setting. With it on, the type label is the `name`
-  of a health event: Sleep, Workout, Mindful, or Health. The label and the
-  span are its only Health detail. The read drops its notes, checklist, reflect data, and
-  actual times. Other event fields, such as `id`, `kind`, `source`, and
-  `readOnly`, stay. With it off, health events are absent from the read, the
-  load, the free slots, and `checks`. The read also hides the Health actual
-  times on the user's own blocks. A `write_events` or `delete_events` op on a
-  hidden health event id gets `not_found`, not `read_only`.
+- Health calendars never permit writes. Never edit, move, delete, or unlink
+  (`calendarId:null`) a `readOnly:true` health event.
+  A `checklist` op and past `reflect` mark remain valid.
+  Direct the user to Apple Health or Google Health for changes.
+  MCP cannot connect a health source.
+- Sleep and naps always use `blocking` (§Event kinds (the third axis)).
+  Read `kind` for workouts and mindful events (§Import policies).
+- AI never reads a health event for classification. New calendars use fixed Self and Recharge
+  for area and type, or the user's renamed copies. A removed category leaves no value.
+  The user can change both in the app.
+- If the user disables "Show on dial" for a calendar, day sync omits its events.
+  An absent night proves nothing about the record.
+- Each health event except `reference` counts toward adherence. Unmarked events count as kept.
+- Reread past days. Health can add events today, yesterday, or within the last 14 days.
+  A clear match can add actual times to the planned block without a duplicate
+  (reflection.md §Health actual times). An unclear match creates a separate event beside the plan.
+- Night `notes` can include sleep stage totals. Never interpret them as a diagnosis.
+
+A third-party AI client means an OAuth client other than a client-bound Reassign app.
+It sees health events only if the user enables Health sharing with AI in the app.
+MCP cannot read or change this setting.
+
+- **On.** The only Health details are the span and a type label in the user's language
+  as `name` (Sleep, Workout, Mindful, or Health). Reads omit notes, checklist,
+  reflection data, and actual times for these events. Other fields such as
+  `id`, `kind`, `source`, and `readOnly` remain.
+- **Off.** Reads, load, free slots, and `checks` exclude health events.
+  Reads also hide Health actual times on the user's own blocks.
+  A `write_events` or `delete_events` op on a hidden health id gives `not_found` instead of `read_only`.
 
 ## Event kinds (the third axis)
 
-Area = colour, activity type = texture (see taxonomy.md). `kind` is orthogonal
-to both: it decides whether an event *occupies time*.
+Each event has a `kind` independent of area color and activity type pattern (taxonomy.md).
+Set `kind` on `write_events` create/update or `manage_inbox` capture/update.
 
-| kind | Occupies time? | On the dial | Use for |
-|---|---|---|---|
-| `blocking` (default) | yes, except a group (below) — can't overlap, eats free slots | full ring wedge | actual work/commitments the user is *doing* |
-| `non_blocking` | no, except a group task (below) — may overlap anything | slim inner band | the user's own markers for a background state: fasting, on call, out of office |
-| `reference` | no — hours stay free | slim outer band | things the user only *watches* or plans around: a partner's event, a kid's class, a birthday |
+| `kind` | Dial | Use |
+|---|---|---|
+| `blocking` (default) | Full ring wedge | Work or commitments that prevent unrelated work, even sleep, meals, or travel |
+| `non_blocking` | Slim inner band | The user's own background state, such as a fast, on call, or out of office |
+| `reference` | Slim outer band | Another person's time or a marker, such as a class or birthday |
 
-- Every read event carries `kind`: `"blocking"`, `"non_blocking"`, or
-  `"reference"`. Set it with the `kind` field on a `write_events` create or
-  update. An all-day calendar event always syncs as `reference`; a change of
-  its kind is refused with `read_only`. Exception: an op that also sends
-  `calendarId: null` (unlink) can change the kind, because the event is local
-  after the op. This also works on a `readOnly` all-day event. The exception
-  does not apply to an event that reads `allDaySpan` (§All-day events).
-- `loadByArea`/`loadByActivityType`/`loadByProject` count only the events
-  that take time (below). The `non_blocking` minutes that are not group tasks
-  show separately as `nonBlockingLoadByArea` / `nonBlockingLoadByActivityType`
-  (there is no `nonBlockingLoadByProject`). So "where did my time go" still
-  accounts for a day with a long fast, and those bands do not block work.
-- **reference** is see-only: never move or delete it unless the user
-  explicitly asks. It takes no time, so work may go over it. Treat it as
-  information, not a commitment.
-- Busy time, load, planned hours, and "overbooked" count only the events that
-  take time. These are the blocking events that are not groups, and the tasks
-  of a group (also a `non_blocking` task). A group span takes no time, but
-  free slots still treat it as busy. Any other `non_blocking` or `reference`
-  event never adds time. Only two blocking events that overlap clash. See
-  references/groups.md.
-- **Sleep.** A timed event with `energyRole` `"sleep"`, or with no role and
-  "sleep" or the word "nap" in its name, always stores `blocking`. A `kind`
-  on its create or update changes nothing and gives no error. An all-day event
-  is never sleep.
+- Only overlapping blocking events clash. A group never clashes with its tasks (groups.md).
+  Both other kinds can overlap anything. A reference only supplies information.
+  Never move or delete one without an explicit request.
+- Count blocking events other than groups and all group tasks, even `non_blocking` tasks,
+  for busy time, planned hours, overbooking, `loadByArea`, `loadByActivityType`, and `loadByProject`.
+  A group consumes free slots without extra load.
+  Other `non_blocking` events leave slots free. Their minutes appear separately in
+  `nonBlockingLoadByArea` and `nonBlockingLoadByActivityType`. No `nonBlockingLoadByProject` exists.
+  References take no time and leave slots free.
+- Timed sleep always stores `blocking`. Check `energyRole` for `"sleep"`.
+  Without a role, "sleep" or the word "nap" in the name also qualifies.
+  A create or update silently ignores a different `kind`. All-day events never count as sleep.
+- All-day calendar events sync as `reference`. A different kind gives `read_only`
+  unless the same op unlinks with `calendarId:null`, even on a `readOnly` event.
+  This exception excludes `allDaySpan` (§All-day events).
 
 ## All-day events
 
-An event that reads `allDaySpan` is **one event**, also when it covers more
-than one day. Other all-day events, for example a recurring series, keep the
-normal series model.
+`allDaySpan` describes one event across one or more days.
+Other all-day events, such as recurring series, retain the normal series model.
 
-- **Read.** `allDaySpan` is `{startDate, endDate, days, dayIndex}`. `endDate`
-  is inclusive. `dayIndex` is the position of the read day, from 1. Each day
-  of a read repeats the same bare `id`, and `start` / `end` are the hours of
-  that day. Use `allDaySpan.startDate` for the first day.
-- **Ids.** Use the bare id. The server refuses an occurrence id
-  `id@YYYY-MM-DD`. A change applies to all of the days. A new `start` on an
-  `update` sets the new first day, so do not send back the `start` of a later
-  day unless the user wants to move the event.
-- **Kind.** The event is always `reference`, also with no calendar link. The
-  server refuses a kind change with `read_only`. On an event with no link, a
-  kind change passes when the same op adds `recurrence` or sets timed hours.
-- **Hours.** A linked event keeps its hours. New hours fail with `validation`.
-- **Delete.** A `delete` of an imported event removes it from the dial only.
-  The result has `notice`: the event stays in the calendar. Tell the user.
-- **Repeat.** An `update` that adds `recurrence` to a linked event repeats it
-  in Reassign only. The result has `notice`: the calendar event does not
-  repeat.
-- **Clear.** `clear` leaves an event of more than one day in place. The result
-  has `skippedMultiDay` (a count) and `notice`. To remove the event, `delete`
-  its bare id.
+- Read `{startDate, endDate, days, dayIndex}`. `endDate` is inclusive.
+  `dayIndex` starts at 1. Each day shows the same bare `id` and that day's `start`/`end`.
+  Use `startDate` for the first day.
+- Use only the bare id. The server refuses `id@YYYY-MM-DD`.
+  Changes affect every day. An `update` with `start` sets the first day.
+  Never echo a later day's `start` unless the user wants a move.
+- Even without a link, `kind` stays `reference`. Changes give `read_only`.
+  An unlinked event permits a kind change if the same op adds `recurrence` or sets timed hours.
+  New hours on a linked event give `validation`.
+- A `delete` removes an import only from the dial. Relay the `notice` that the calendar keeps it.
+  An `update` with `recurrence` on a linked event also gives `notice`.
+  Only Reassign repeats the event.
+- `clear` keeps multi-day events and returns a `skippedMultiDay` count and `notice`.
+  Use `delete` with the bare id to remove one.
 
 ## The `integrations` context
 
-`get_schedule` includes `integrations` when the account has source records,
-including disconnected sources. Its absence means no sources are configured;
-check each source's `status` before describing sync as active. Shape:
+`get_schedule` includes `integrations` for accounts with source records, even disconnected ones.
+Without sources, it omits the block. Check `status` before you describe sync as active.
 
-- `aiClassify` (bool) — whether the AI classifier runs over imported events.
-  When off, AI exclusion/classification does not run; provider facts and the
-  fixed per-calendar values still apply.
-- `aiRules` (string, optional) — the compiled "AI memory layer": the user's raw
-  guidance (account-wide context + every per-calendar instruction) already
-  compiled into one contradiction-free ruleset that the classifier reads. Absent
-  when nothing has been compiled yet.
-- `aiRuleWarnings` (optional) — up to 20 `{code, field, name}` entries for
-  explicit taxonomy references in `aiRules` that cannot resolve against the
-  user's visible categories. `code` is `missing_taxonomy_reference` or
-  `ambiguous_taxonomy_reference`; `field` is `area` or `activityType`. Use the
-  warning to explain a missing or unclear category and help the user resolve
-  it. The warnings do not rewrite rules or categories. They check explicit
-  quoted/labeled references and `set Area to …` clauses; no warnings does not
-  certify arbitrary prose rules. Omitted with `includeLookups:false`.
-- `defaultCalendarId` (optional) — the calendar new dial events publish to
-  by default. Absent if the user has not set one, if the calendar is not
-  writable or is gone, or if its source is not `connected`. Also absent if no
-  iPhone syncs its Apple source. The read and the write use the same rule, so a default that the read shows is a valid write
-  target. This rule also applies to the home rule of series copies
-  (§Calendar targets).
-  It is also the default Source of a new Inbox item: a task list default
-  creates each new capture as a task (inbox.md §Inbox Source). A project
-  default list ("New tasks go to") wins over `defaultCalendarId` for an item
-  with that `projectId`. get_schedule does not show a project default list.
-- `sources[]` — one per connected account: `provider`, `status`
-  (`connected` is the only one that syncs; also `disconnected`, `error`,
-  `pending`, `revoked`), `account` (the account name at the provider, often an
-  email), and `calendars[]`. Use `account` to tell apart two calendars with the
-  same name. On `revoked`, the user must reconnect the account in the app.
-  MCP cannot reconnect it.
-- Each calendar: `id`, `name`, `writable`, an optional `timezone` (the
-  provider zone of the calendar, information only: every span uses the
-  top-level `timezone`), and the import policy (below). A writable calendar of
-  a calendar source (not a task list) also has `copyStyle`: the default style
-  of copies on it (§Copy styles). With `copyStyle: "busy"`, `busyCopyTitle`
-  gives the copy title. A `null` title means "Busy". A valid `calendarId` is
-  `writable` **and** on a `connected` source. An Apple source also needs an
-  iPhone (§Apple sources). The `writable` flag does not
-  check the source `status`. A write to a calendar on a source that is not
-  connected fails with `read_only`.
-- **An unreadable calendar.** A calendar can stay listed after the user loses
-  read access, for example when its owner removes the share. After repeated
-  read failures over 24 hours, sync stops and `writable` is `false`. An op that
-  targets it fails with `read_only`. Sync starts again when a read succeeds. The
-  read has no separate flag for this state, so relay the `read_only` message.
-
-Use the visible facts to explain where new events sync (`defaultCalendarId`)
-or why a source is not importing (`status` ≠ connected). A source entry alone
-does not establish that sync is active.
+- `aiClassify` (bool) controls AI classification and exclusion for imports.
+  Provider facts and fixed calendar values still apply when off.
+- Optional `aiRules` (string) contains the compiled "AI memory layer".
+  It combines account guidance and all calendar instructions into one consistent set of rules for the classifier. It appears only after compilation.
+- Optional `aiRuleWarnings` lists up to 20 `{code, field, name}` entries for unresolved
+  references to visible categories in `aiRules`. `code` can be `missing_taxonomy_reference`
+  or `ambiguous_taxonomy_reference`. `field` can be `area` or `activityType`.
+  Explain each unclear or absent category and help the user resolve it.
+  Warnings change no rules or categories. Checks cover explicit quotes, labels,
+  and `set Area to …` clauses. Silence cannot validate arbitrary prose.
+  `includeLookups:false` omits warnings.
+- Optional `defaultCalendarId` explains where new dial events publish.
+  It requires a user choice, an available writable calendar, a `connected` source,
+  and an iPhone for Apple. Reads and writes apply the same conditions.
+  A visible default qualifies for writes and series copies
+  (§Calendar targets — set them only on request).
+  For Inbox defaults and project precedence see inbox.md §Inbox Source.
+- Each account in `sources[]` gives `provider`, `status`, `account`, and `calendars[]`.
+  Distinguish identical names by `account` (often an email address).
+  Only `connected` syncs. Explain absent imports from `disconnected`, `error`, `pending`, or `revoked`.
+  For `revoked`, direct the user to reconnect in the app. MCP cannot reconnect.
+- Each calendar supplies `id`, `name`, `writable`, import policies, and optional provider `timezone`.
+  Use only the top-level `timezone` for spans.
+  Writable calendars from calendar sources also show `copyStyle` (§Copy styles).
+  Task lists omit it. With `copyStyle:"busy"`, `busyCopyTitle` gives the title.
+  `null` means "Busy".
+- Check both `writable` and `connected` for `calendarId`. The flag ignores source status.
+  Apple also requires an iPhone (§Apple sources).
+  A disconnected source gives `read_only`.
+- Calendars can remain visible after loss of read access.
+  Repeated read failures over 24 hours stop sync and set `writable` to `false`.
+  A successful read restarts sync. No separate flag identifies this state.
+  Relay the `read_only` message on writes.
 
 ## Import policies
 
-Each calendar has one policy for each of three values of an imported event:
-
-```json
-{
-  "area": { "mode": "fixed", "areaId": "a1" },
-  "activityType": { "mode": "automatic" },
-  "kind": { "mode": "fixed", "kind": "non_blocking" }
-}
-```
+Check three policies per calendar for imports.
 
 - `area`: `{mode:"automatic"}` or `{mode:"fixed", areaId}`.
 - `activityType`: `{mode:"automatic"}`, `{mode:"fixed", activityTypeId}`, or
   `{mode:"none"}`.
 - `kind`: `{mode:"automatic"}` or `{mode:"fixed", kind}`.
-- `automatic` means that the AI classifier picks the value. A fixed value
-  wins and the AI is not asked.
+- With `automatic`, AI selects the value. A fixed value bypasses AI and wins.
 
-Use these fields to explain an imported event's area, type, or kind. All-day
-events stay references for all policies. A timed sleep event stays `blocking`
-for all policies (§Event kinds). A policy change in the app can re-apply to
-existing events in a bounded, atomic run; do not simulate it by
-rewriting every event from chat, and do not assume that a change rewrote all
-historical occurrences. MCP cannot change a policy, the per-calendar AI rules,
-the mirror setting, the default copy style, or the busy title. Direct the user
-to the calendar settings in the app. Do not invent other policy fields; the
-exposed compiled guidance is `aiRules`.
+Explain imports from these policies, `aiClassify`, and `aiRules`. Never invent policy fields.
+All policies preserve all-day references and timed `blocking` sleep (§Event kinds (the third axis)).
+The app can reapply policy changes to existing events in a limited atomic run.
+Never simulate this with individual edits or assume it changed all past occurrences.
+MCP cannot change policies, calendar AI rules, mirror settings, default copy styles, or busy titles.
+Direct the user to the app calendar settings.
 
 ## Per-event sync fields
 
-On each event in `get_schedule` / `find_event`:
+Check events in `get_schedule` and `find_event`.
 
-- `source` — `"reassign"` for a native event, else the provider key.
-- `calendarId` — the home calendar. Absent means the default calendar; `null`
-  means the event is on the dial only. `mirrorCalendarIds` lists the one-way
-  copy calendars, omitted when none. `mirrorStyles` maps a copy calendar id to
-  its copy style (`full`, `private` or `busy`), omitted when none. These ids do
-  not by themselves prove that remote delivery has finished. Look up a
-  calendar's name in `integrations`. Changed recurring occurrences inherit the
-  series' calendar, mirrors, and copy styles unless the occurrence has its own
-  calendar.
-- `homePending: true` — a move to the shown `calendarId` is not done yet.
-  `source` still shows the provider of the current home.
-- `readOnly: true` — the event is from a calendar the user **does not own**, or
-  from a health source. **Never edit, move, or delete it** via
-  `write_events`/`delete_events`. `update` (except `calendarId: null`), `shift`,
-  and `delete` refuse it, and `clear` skips it. A `checklist` op, a `reflect`
-  mark on a past day, and an `update` that changes only `mirrorCalendarIds` and
-  `mirrorStyles` (no `scope:"future"`) are allowed. That update may send back
-  the current `calendarId`; a new home is `read_only`. Surface it as context and direct the user to
-  the owner's calendar, or to the health app for a health event. For a local
-  event that the user can edit, see `calendarId: null` in §Calendar targets
-  (not for a health event).
-- `meeting {url, label}` and `location {text, url?}` — present when the
-  provider gives them.
-- `warning` — a start time that a DST change skips.
+- `source` gives `"reassign"` for native events or the provider key.
+  Look up calendar names in `integrations`.
+- `calendarId` identifies the home. Absence means the default and `null` means dial only.
+  `mirrorCalendarIds` lists one-way copies. `mirrorStyles` maps copy ids to `full`, `private`, or `busy`.
+  Reads omit empty copy lists and style maps. These ids cannot prove delivery.
+  Changed occurrences inherit calendar, copies, and styles unless they have their own calendar.
+- `homePending:true` means a move to the displayed `calendarId` remains incomplete.
+  `source` still gives the current provider.
+- `readOnly:true` indicates an unowned calendar or health source.
+  Never edit, move, or delete the event. `update` (except `calendarId:null`), `shift`, and `delete` refuse it.
+  `clear` skips it. Present it as context. Refer the user to the owner's calendar or health app.
+- Exceptions permit `checklist`, a past `reflect` mark, and an `update` that changes only
+  `mirrorCalendarIds`, `mirrorStyles`, or both, without `scope:"future"`.
+  That update can echo `calendarId`. A new home gives `read_only`.
+  For a requested local event, see §Calendar targets — set them only on request.
+  Never unlink Health.
+- `meeting {url, label}` and `location {text, url?}` appear when the provider supplies them.
+- `invitation {answer, peopleCount?}` means another organizer invited the user.
+  `answer` gives `none` (no response), `yes`, `maybe`, or `no`.
+  Omit this output-only field from writes. MCP cannot answer.
+  The user can answer in the calendar or, for Google Calendar and Outlook, in Reassign too.
+- `warning` identifies a start that a DST change skips.
 
 ## Sync happens automatically on write
 
-There is **no separate sync tool**. When the user has a calendar connected:
+No separate tool handles sync. With a connected calendar, `write_events`
+sends creates and edits of linked or default calendar events to the provider like dial edits.
+`delete_events` also removes linked events at the provider (see §All-day events for exceptions).
+Whole series, one occurrence, and `scope:"future"` changes reach the corresponding provider series.
 
-- Creating or editing a calendar-linked event — or any event created under the
-  `defaultCalendarId` — via `write_events` **pushes the change
-  to the provider**, exactly like editing on the dial.
-- Deleting a linked event via `delete_events` removes it from the provider too.
-- This includes recurring series: whole-series, one-occurrence, and
-  `scope:"future"` edits propagate the matching change to the provider's series.
-- On a date with two occurrences of one imported series, `seriesId@YYYY-MM-DD`
-  is refused. Use the `id` of the changed occurrence from a read.
-- When a provider deletes a past one-off that has a reflect mark or a confirmed
-  day review, Reassign keeps the block on the dial. The block loses its link.
+If one imported series occurs twice on one date, the server refuses `seriesId@YYYY-MM-DD`.
+Use the changed occurrence `id` from a read.
+If a provider deletes a past one-off with a mark or confirmed day review,
+Reassign keeps the dial block without its link.
 
-So plan and edit normally — don't warn the user about "also updating the
-provider" unless it matters; do confirm before destructive edits as usual, and
-surface the `undoToken`.
+Warn about provider updates only when relevant. Confirm destructive edits first.
+Show the `undoToken`.
 
 ## Calendar targets — set them only on request
 
-A created or edited event already follows the user's default calendar. Set a
-target only when the user names a calendar, and resolve its id from
-`integrations.sources[].calendars[]` first. A calendar id needs a plan with calendar sync
-(the trial includes it).
+Follow the user's default for creates and edits.
+Set targets only when the user names a calendar.
+First resolve ids from `integrations` → `sources` → `calendars`.
+Calendar ids require a plan with calendar sync (included in the trial).
 
-- On an occurrence id, `calendarId` and `mirrorCalendarIds` fork that day: only
-  the changed day gets the new home or copy set. With `scope:"future"`, they
-  split the series: only the new series changes. `mirrorStyles` belongs to the
-  series: on one occurrence it is `validation`, and with `scope:"future"` the
-  new series takes it.
-- A repeating dial-only series or a repeating group owns its copies. A changed,
-  nonempty copy set on one occurrence is `validation`: "Copies of a repeating
-  dial-only event belong to the whole series. Target the series id." The
+- On an occurrence id, `calendarId` and `mirrorCalendarIds` fork only that day.
+  With `scope:"future"`, they change only the new series.
+  `mirrorStyles` on one occurrence gives `validation`. A future split assigns it to the new series.
+- A dial-only series or group series owns its copies.
+  A different nonempty copy set on one occurrence gives `validation`. "Copies of a repeating
+  dial-only activity belong to the whole series. Target the series id." The
   server drops a copy set that equals the current set. On one occurrence of a
   group, it ignores `mirrorCalendarIds: []`. To remove the copies, send
   `mirrorCalendarIds: []` with the bare series id.
 
-- `calendarId` on `create`: omit it for the default calendar; `null` keeps the
-  event on the dial only. A dial-only event, also a repeat, may still carry
-  `mirrorCalendarIds`.
-- `calendarId` on `update`: a calendar id moves the event to that calendar.
-  Omit it to keep the current home.
-- `calendarId: null` on `update` with a bare id unlinks the whole series. It
-  deletes the home link and every mirror copy, and keeps the dial
-  block. The same op may also carry `start`, `end`, `name`, `notes`, `areaId`,
-  `activityTypeId`, `projectId`, `priority`, and `kind`; the server applies
-  them first, in one transaction. `mirrorCalendarIds`, `mirrorStyles`,
-  `recurrence`, `recurrenceEnd`, `sourceUrl`, and `focusIntervals` with
-  `calendarId: null` are a `validation` error. On an event that is already
-  dial-only, the server ignores `calendarId: null`, and the other fields apply
-  as a normal `update`.
-  Send `mirrorCalendarIds: []` to remove its copies.
-- When a read shows no `calendarId` and no copies, the event has no calendar
-  link yet. `calendarId: null` then stores the dial-only choice, so a later
-  edit does not publish it to the default calendar. The raw id of a changed
-  occurrence with no link is `validation`: send the bare series id.
-- `calendarId: null` with an occurrence id, or with `scope:"future"`, puts only
-  the new row on the dial only. The rest of the series keeps its calendar. A
-  day that has its own calendar event is `validation`: send the bare series id
-  to unlink it.
-- `calendarId: null` also works on a `readOnly` event. Do not send it on a
-  health event (§Health sources). The owner's event gets
-  no delete and does not change. The provider deletes the copies of the event.
-  The dial keeps a local event that the user can edit. It no longer gets the
-  owner's changes. Send it only when the user asks for a local event. The op
-  may carry the same edit fields as any unlink; the readOnly gate skips them.
-- `mirrorCalendarIds` **replaces** the copy set; `[]` clears it. It must not
-  contain the home `calendarId`. The server checks only the ids that the op
-  adds: each must be a connected, writable calendar that is not a task list.
-  An id already on the event may stay, also when its calendar is read-only or
-  disconnected now. An op that adds no copy id, no new or changed copy style,
-  and no new `calendarId` needs no plan with calendar sync.
-- Errors of a calendar target: an unknown calendar id is `not_found`. A
-  read-only, disconnected, unreadable, or gone calendar is `read_only`. An
-  Apple calendar that no iPhone syncs is also `read_only`. These are
-  `validation`: a task list as a copy, a repeated copy id, or the home id in
-  the copies. A `mirrorStyles` key that is not a copy is also `validation`.
-  Without calendar sync in the plan, an op that needs it fails with `permission`.
-- A repeat with copies needs a named home when no `defaultCalendarId` is live
-  (§The `integrations` context). This rule does not apply to a group: omit
-  `calendarId` on a group with copies. These ops then fail with `validation`:
-  - a `create` with `recurrence`, copies, and no `calendarId`;
-  - an `update` that adds `recurrence` or copies to an event with no home
-    choice yet (no link, and no earlier `calendarId: null`).
+### Home and unlink
 
-  The error is "A repeating event with copies needs a named home. Send
-  calendarId, or send calendarId null to keep the series on the dial only."
-  A real unlink (`calendarId: null` with the bare id of an event that is not
-  dial-only yet) cannot carry `mirrorCalendarIds`. Send it alone first, then
-  send the copies in a second call. A `scope:"future"` update can carry
-  `calendarId: null` and `mirrorCalendarIds` in one op.
+- Omit `calendarId` on `create` for the default. Use `null` for dial only.
+  Dial-only events can have `mirrorCalendarIds`, even on repeats.
+  On `update`, supply an id to move or omit it to keep the current home.
+- On `update` with a bare id, `calendarId:null` unlinks the whole series.
+  It removes the home link and all mirror copies but keeps the block.
+  The same transaction first applies any `start`, `end`, `name`, `notes`,
+  `areaId`, `activityTypeId`, `projectId`, `priority`, and `kind` edits.
+  With this unlink, `mirrorCalendarIds`, `mirrorStyles`, `recurrence`,
+  `recurrenceEnd`, `sourceUrl`, or `focusIntervals` give `validation`.
+- For an already dial-only event, the server ignores `calendarId:null` and applies other updates normally.
+  Use `mirrorCalendarIds:[]` to remove copies.
+- Without `calendarId` or copies on a read, the event has no link yet.
+  `calendarId:null` stores the dial-only choice to prevent later default publication.
+  The raw id of a changed occurrence without a link gives `validation`. Use the bare series id.
+- With an occurrence id or `scope:"future"`, `calendarId:null` keeps only the new row local.
+  The rest of the series keeps its calendar. A day with its own calendar event gives `validation`.
+  Use the bare series id to unlink it.
+- Use `calendarId:null` on `readOnly` only for a local event the user requests.
+  Never unlink a health event (§Health sources). The owner's event stays unchanged.
+  The provider deletes copies. The user can edit the local block.
+  It no longer receives the owner's changes.
+  The same unlink edits apply. The read-only check skips those fields.
+
+### Copies and errors
+
+- `mirrorCalendarIds` replaces all copies. `[]` clears them.
+  Only added ids need checks. Use connected writable calendars outside task lists.
+  Existing ids can stay even after disconnection or loss of write access.
+  Without a new copy id, new or changed style, or new `calendarId`, the op needs no calendar sync plan.
+- Unknown ids give `not_found`. Read-only, disconnected, unreadable, or gone calendars give `read_only`.
+  So do Apple calendars without an iPhone to sync them.
+  A task list, duplicate id, or home id in copies gives `validation`.
+  So does a `mirrorStyles` key outside the copy set.
+  A required sync feature absent from the plan gives `permission`.
+- Without a live `defaultCalendarId`, a repeat with copies needs a named home
+  (§The `integrations` context). Groups are exempt. Omit `calendarId` for groups.
+  Without a live default, a `create` with `recurrence` and copies but no `calendarId` gives `validation`.
+  An `update` that adds `recurrence` or copies without a home choice gives the same error.
+  No link and no earlier `calendarId:null` mean no prior choice.
+
+  "A repeating activity with copies needs a named home. Send calendarId, or send calendarId null to keep the series on the dial only."
+
+  For a real unlink, send `calendarId:null` on the bare id first.
+  Send `mirrorCalendarIds` in a second call. A `scope:"future"` update permits both in one op.
 - A `scope:"future"` split keeps the copies on the new series, also on a
   dial-only series. The earlier part keeps its copies too. Re-read the range
   after the edit.
-- **Groups.** A group (`isGroup: true`) takes no `calendarId`, but it may have
-  copies that block time on other calendars. A new group copy with no
-  `mirrorStyles` entry gets `busy`. For the other calendar rules of a group,
-  see references/groups.md §Make a group.
+- Groups (`isGroup:true`) can block time with copies. See groups.md §Make a group.
 
 ## Copy styles
 
-A copy style sets how much a mirror copy shows. Set `mirrorStyles` when the
-user asks to change a copy's privacy or details, including restoring `full`
-details or returning to the calendar's default style.
+Set `mirrorStyles` only on request to change privacy, restore `full` details,
+or restore calendar defaults. Styles affect only copies. The home keeps all details.
 
 | Style | Copy title | Copy notes | At the provider |
 |---|---|---|---|
@@ -450,47 +365,33 @@ details or returning to the calendar's default style.
 Apple Calendar sync sets no private flag. A `private` copy there still shows
 only "Private" and no notes.
 
-For `private` and `busy` copies, a `blocking` event shows as busy; a
-`non_blocking` or `reference` event shows as free. This free/busy rule does
-not apply to `full` copies.
+On `private` and `busy` copies, `blocking` shows as busy.
+`non_blocking` and `reference` show as free. This rule excludes `full` copies.
 
-`integrations` exposes `busyCopyTitle` only when the calendar's default
-`copyStyle` is `busy`. If an event overrides a `full` or `private` calendar
-to `busy`, its saved busy title still applies but is not exposed by MCP.
-Do not infer "Busy" from an omitted `busyCopyTitle`.
+`integrations` shows `busyCopyTitle` only for a `busy` default `copyStyle`.
+A `busy` override on a `full` or `private` calendar still uses its saved title.
+MCP hides that title. Never infer "Busy" from an absent field.
 
-- `mirrorStyles` on `create` or `update` maps a copy calendar id to a style.
-  On `update`, it **replaces** the map; `{}` clears all event overrides. Read
-  the current map and preserve other entries when changing just one copy.
-  It takes the bare series id or `scope:"future"`, not one occurrence.
-- Each key must be in the `mirrorCalendarIds` that the op leaves on the
-  event, else the op fails with `validation`. On `update` without
-  `mirrorCalendarIds`, the current copy set counts.
-- A copy of an event that is not a group, with no entry, inherits its
-  calendar's saved copy style (default `full`). `integrations` exposes it as
-  `copyStyle` for writable calendars. A group copy with no entry is `busy`,
-  whatever the calendar's `copyStyle`. A removed entry, or a sent `{}`,
-  restores that default. To show full details on a group copy, or on a calendar
-  whose default is `busy` or `private`, set that copy's entry to `full`.
-- A new or changed style needs a plan with calendar sync. A removed style needs no such plan.
-- A style changes only the copy. The home event keeps all its details.
+- On `create` or `update`, map copy calendar ids to styles in `mirrorStyles`.
+  An update replaces the entire map. Read it first and preserve unrelated entries.
+  Use the bare series id or `scope:"future"`. Never target a single occurrence.
+- Each key must remain in `mirrorCalendarIds` after the op or cause `validation`.
+  If the update omits `mirrorCalendarIds`, check the current set.
+- Remove one entry or send `{}` for all to restore defaults.
+  Groups default to `busy` regardless of calendar. Other copies inherit the calendar's `copyStyle` (default `full`).
+  Set `full` explicitly for full details on groups or `busy` or `private` calendars.
+- New or changed styles require calendar sync in the plan. Removal does not.
 
 ## Mirroring / moving between calendars
 
-A connected event can be **mirrored** across calendars (it appears on more than
-one), and the user can **move** an event from one calendar to another. From the
-skill's side this reduces to the rules above:
-
-- A mirrored copy you don't own reads as `readOnly` — leave it, unless the
-  user asks for a local event (§Calendar targets). An owned event
-  lists its copies in `mirrorCalendarIds`; editing it propagates to every copy,
-  so you needn't touch the copies.
-- A calendar can also mirror its imported events on its own. The app sets this
-  per calendar: off, always, or an AI choice. A task list never mirrors and is
-  never a mirror target. MCP does not show or change this setting.
+- Leave unowned `readOnly` copies alone unless the user requests a local event
+  (§Calendar targets — set them only on request).
+  Edits to an owned event reach all `mirrorCalendarIds`. Leave those copies alone.
+- The app can mirror imports per calendar. Options include off, all events, or AI choice.
+  The app previews the rule and can apply it to current events.
+  When the rule stops, it removes only its own copies. User copies stay.
+  Task lists never serve as mirror sources or targets. MCP cannot show or change this setting.
 - Move an owned event between the user's own calendars with `calendarId` on
   `update`, only after you confirm the destination id from `integrations`.
 
-When in doubt about a connected-calendar action, read `integrations` first and
-explain what you see rather than guessing — ownership and provider state decide
-what's safe to touch.
+If unsure, read `integrations` first. Explain ownership and provider status. Never guess.

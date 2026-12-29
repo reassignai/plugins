@@ -1,26 +1,23 @@
 # Groups and time shields
 
-A **group** is a timed blocking event with `isGroup: true`. It reserves a span
-for related work. The span takes no time: its **tasks** take the time. A
-**time shield** (`accepts`) limits the areas and activity types that a group
-is for. `show_day` tags a group line `(group)`. For the busy-time rule, see
-SKILL.md §Event kinds.
+A **group** (`isGroup:true`) reserves a timed blocking span for related work.
+Tasks supply the busy time. Tools call a task "an activity in a group".
+A time shield (`accepts`) limits areas and activity types. `show_day` adds `(group)`.
+See calendars.md §Event kinds (the third axis) for load.
 
 ## Tasks
 
-Reassign does not store a task: a timed event fully inside the group span is a
-task.
+Reassign determines membership from times. It stores no separate task.
+A timed event fully inside the group becomes a task and keeps its kind.
 
-- Each kind can be a task, except `reference`. A task keeps its own kind. A
-  synced, imported or invited (`readOnly`) event can be a task too.
-- A Health record, an all-day event and a group are never a task.
-- When two groups hold one event, its `groupId` names the shorter group. The
-  `taskIds` and `overMinutes` of both groups include it.
-- The order of the tasks is their start time: to reorder, change the times.
-- A group never clashes with its tasks. Two blocking tasks that overlap clash.
-  A blocking event that crosses the edge of a group clashes with the group.
-- `freeSlots` treat the group span as busy. To add work to a group, put it
-  fully inside the span.
+- Exclude `reference`, Health records, all-day events, and groups.
+  Synced, imported, or invited (`readOnly`) events can qualify.
+- In two groups, `groupId` names the shorter one.
+  Both include the task in `taskIds` and `overMinutes`.
+- Change start times to reorder tasks. `freeSlots` treats the group as busy.
+  To add work, put it fully inside the span.
+- Groups never clash with their tasks. Overlapping blocking tasks clash.
+  A blocking event across a group edge clashes with the group.
 
 ## Read fields
 
@@ -42,30 +39,23 @@ task.
 `{op:"create", name:"Deep work", start:"2026-12-08T09:00",
 end:"2026-12-08T12:00", isGroup:true, accepts:{areaIds:["<area id>"]}}`
 
-An `update` with `isGroup: true` makes a group of an event. Each refusal
-below is a `validation` error row, except where it says other.
+Use `update` with `isGroup:true` to convert an event.
+Violations give `validation` unless specified otherwise.
 
-- **Span.** A timed blocking event only. 24 h or shorter, never the full day.
-  A group stays blocking: a `kind` change to `non_blocking` or `reference` is
-  `validation`. Send `isGroup: false` to change its kind. A convert of a series
-  with a changed day that is not blocking is `validation` too.
-- **No taxonomy.** A group takes no `areaId`, `activityTypeId` or
-  `projectId`. An update with `isGroup: true` clears the stored ones.
-- **No home calendar.** A group takes no `calendarId`, and stays on the dial.
-  `isGroup: true` on an event with a calendar or task-app link, or a home
-  calendar, gets `validation`. Unlink an owned event first. An event that
-  keeps a re-link tie after an unlink cannot become a group: create a new
-  group. A group can have copies: send
-  `mirrorCalendarIds` to block time on other calendars. A group copy is `busy`
-  unless `mirrorStyles` names a style for it. The copy style of the calendar
-  does not apply (calendars.md §Copy styles). The copies of a group series
-  belong to the whole series. A repeating group with copies needs no
-  `calendarId`.
-- **Whole series.** `isGroup` and `accepts` take the bare series id. An
-  occurrence id or `scope: "future"` gets `validation`, unless the value is
-  the stored one.
-- **Ids.** Each `accepts` id must be an area or activity type that the user
-  can see, else `not_found`. A list takes 50 ids or fewer.
+- Use a timed blocking span of at most 24 h. Never reserve the full day.
+  A group stays `blocking`. Send `isGroup:false` to change the kind to `non_blocking` or `reference`.
+  A changed day with any kind except `blocking` prevents series conversion.
+- Omit `areaId`, `activityTypeId`, and `projectId`. Conversion clears all three.
+- Omit `calendarId`. Groups stay on the dial. A calendar or task app link
+  or a home calendar prevents conversion. Unlink owned events first.
+  If a link for later reconnection remains, create a new group.
+- Use `mirrorCalendarIds` to block time on other calendars.
+  Each copy defaults to `busy` regardless of calendar defaults unless `mirrorStyles` overrides it
+  (calendars.md §Copy styles). A series owns all group copies and needs no `calendarId`.
+- Use the bare series id for `isGroup` and `accepts`.
+  An occurrence id or `scope:"future"` works only for unchanged values.
+- Each `accepts` list takes at most 50 visible area or activity type ids.
+  An invisible or unknown id gives `not_found`.
 
 ## Time shield (`accepts`)
 
@@ -78,59 +68,59 @@ below is a `validation` error row, except where it says other.
 
 ## Add, move and resize
 
-- **Add.** A new blocking one-off event fully inside a stored group becomes
-  its task. The row gets a note. `manage_inbox` `schedule` uses the same
-  rule. A repeating create, a sleep block, or a create inside a group that
-  the same batch makes gets no join note. It can still get `group_misfit`,
-  and a read can show it as a task.
-- **Partial overlap.** A blocking event that is partly in a group gets
-  `conflict`. The hint gives the group update that would hold it, or says
-  that the group cannot grow. If it cannot grow, offer another time. Else, ask
-  the user to extend the group for that day. Update the group (the occurrence
-  id for a group series), and then add the event. To grow the start, send the
-  new `start` and the old `end`: a lone `start` keeps the length and moves
-  the group. A lone `end` keeps the start.
-- **No intervals.** A one-off blocking `create` with `focusIntervals` that
-  would join a stored group gets `validation`. Send it without them, or pick
-  a time outside the group.
-- **Move.** An `update` or `shift` of a group moves only the group: move its
-  tasks in the same batch. Each op checks the stored rows, less the rows that
-  earlier ops moved, plus the new places of those rows. A task fully inside a
-  group span, or a non-blocking task, never blocks the group.
-  - **Group first.** Use it when each blocking task, at its old time, is fully
-    inside the new span or does not overlap it. A move to a span that does
-    not overlap the old one always works this way.
-  - **Tasks first.** Use it when each blocking task, at its new time, is fully
-    inside the old span or does not overlap it. Put the group op last.
-  - **Task order.** When the old and the new span overlap, a task must not
-    land on a task that did not move yet. For a later move, shift the last
-    task first. For an earlier move, shift the first task first.
-  - **Two calls.** When neither order works, update the group to cover the
-    old and the new span. Keep its `undoToken`. Then, in one batch, shift the
-    tasks, then update the group to its new span. If that call fails, undo the
-    first call.
-  - The cover span must be 24 h or shorter and not the full day. Another group,
-    or a blocking event that crosses its edge, refuses it. Then tell the user
-    that the group cannot move there, and offer another time.
-  - **Tasks that stay.** A `readOnly` task refuses a shift. Leave it out, and
-    tell the user which tasks stay. If a blocking one crosses the new group
-    edge, the group cannot move there.
-  - **Series.** For one day of a group series, use occurrence ids. For the
-    whole series, move each task series that has the rule of the group by its
-    series id. Move each other task by its occurrence or one-off id. A task of another day stays
-    at its time and can block the move: tell the user. A `shift` cannot
-    move a series to another day: send an `update` with `start` and `end`.
-- **Grow.** A group cannot grow over another group, over a blocking event
-  that is not fully inside it, past 24 h, or to the full day.
-- A non-blocking event that is partly in a group lands, with a row note.
+A new blocking one-off fully inside a stored group joins it with a row note.
+`manage_inbox` `schedule` follows the same rule.
+Recurring creates, sleep blocks, and creates inside a group from the same batch get no join note.
+They can still get `group_misfit` and appear as tasks.
+
+- Partial blocking overlap gives `conflict`. The hint gives the group update that would hold the event,
+  or says that the group cannot grow. If it cannot grow, offer another time.
+  Otherwise ask the user to extend the group that day.
+  Update the group first (occurrence id for a series), then add the event.
+  For an earlier start, send the new `start` and old `end`.
+  A lone `start` moves the group without a duration change. A lone `end` keeps the start.
+- A group cannot grow past 24 h, to the full day, or over another group.
+  A blocking event across the new edge also prevents growth.
+  Partial non-blocking overlap succeeds with a row note.
+- A one-off blocking `create` with `focusIntervals` that would join a stored group gives `validation`.
+  Omit them or choose a time outside the group.
+
+### Move a group
+
+`update` and `shift` move only the group. Move its tasks in the same batch.
+Omit `readOnly` tasks because they refuse shifts. Tell the user which tasks stay.
+A blocking task across the new edge prevents the move.
+
+In an atomic batch of two or more `shift` ops alone, all old target slots become free first.
+Use any order, even for a full group. The new spans must not overlap.
+Other events still block, even changed occurrences outside the batch.
+
+With `partial:true` or any other op, each check uses stored positions
+with earlier moves at their new times. Fully enclosed tasks and non-blocking tasks never block the group.
+
+- **Group first.** Each blocking task at its old time must fit fully inside
+  the new span or miss it entirely. This works for disjoint spans.
+- **Tasks first.** Each blocking task at its new time must fit fully inside
+  the old span or miss it entirely. Move the group last.
+- **Order.** For overlapping spans, avoid tasks that still occupy old slots.
+  Move the last task first for a later shift, the first task first for an earlier shift.
+- **Neither order works.** Extend the group over both spans within the growth limits above.
+  If this fails, tell the user the group cannot move there and offer another time.
+  Keep the `undoToken`. In a second batch, shift tasks before the final group update.
+  Undo the first call if the second fails.
+
+Use occurrence ids for one day. For a whole series, use series ids for task series
+with the same rule as the group. Use occurrence or one-off ids for other tasks.
+Tell the user a task on another day stays in place and can block the move.
+To move a series across days, use `update` with `start` and `end`. A `shift` cannot do this.
 
 ## Warnings
 
-A row with one of these lands: a misfit is never a refusal. Tell the user each.
+These warnings permit the write. Relay each one.
 
 | Code | When | Do |
 |---|---|---|
-| `group_misfit` | A create, update, shift or Inbox `schedule` puts a task in a group whose `accepts` does not fit it. | Say what fits ("Deep focus is for Work; Gym is Health"). Offer another time or another area. |
+| `group_misfit` | A create, update, shift or Inbox `schedule` puts a task in a group whose `accepts` does not fit it. | Say what fits ("Deep focus is for Work. Gym is Health."). Offer another time or another area. |
 | `left_group` | An update or shift takes a task out of its group. | Tell the user that the task left the group. |
 | row `notes` | A task joins a group, an event is partly in a group, or a task would not fit the shield. | Repeat the note. |
 
@@ -138,42 +128,38 @@ A task that stays in the same group gets no new warning.
 
 ## To-dos (`after`)
 
-The `checklist` of a group holds its to-dos. They take no time. An item can
-carry `after`: the series id of the task that the to-do follows.
+Group `checklist` items take no time. Optional `after` names the series id of the task it follows.
 
 `{op:"checklist", id:"<group id>", items:[{text:"Plan the day", after:null},
 {text:"Pack the bag", after:"<task seriesId>"}]}`
 
 - `after: null` puts the to-do first. An absent `after` keeps the stored
-  anchor of a kept item `id`; a new item goes first.
-- A new or changed `after` must name a task of the group, else `validation`.
-  The day is the occurrence day, or the day of a one-off group. On a bare
-  series id, it is one of the 14 days from today, or from the series start
-  when that is later. An occurrence id in `after` maps to its series id.
-- A read shows `after` on each anchored item.
-- A new or changed string `after` on an event that is not a group is
-  `validation`. `after: null` passes. A `create` drops `after`. `items` replaces the whole list (microtasks.md).
+  anchor of a kept item `id`. A new item goes first.
+- A new or changed anchor must name a group task or give `validation`.
+  Check the occurrence or one-off day. For a bare series id, check any of the 14 days
+  from today or the series start, whichever comes later.
+  An occurrence id in `after` maps to its series id.
+- Reads show `after` on anchored items. On non-groups, a new or changed string gives `validation`.
+  `after:null` passes. A `create` drops `after`.
+  `items` replaces the entire list (microtasks.md).
 
 ## Ungroup and delete
 
 - **Ungroup, keep the event.** `{op:"update", id:"<group id>", isGroup:false}`.
-  The tasks keep their kind. The to-dos stay as plain microtasks (each `after`
-  goes). A blocking task then overlaps the event: tell the user. The event
+  The tasks keep their kind. To-dos become plain microtasks without `after`.
+  Tell the user when a blocking task then overlaps the event. The event
   keeps its `accepts` in reads, but the rule applies only to a group.
 - **Delete.** A `delete_events` `delete` of a group leaves its tasks as they are.
-- **Review.** A `reflect` op on a group is `validation`: reflect the tasks.
+- **Review.** A `reflect` op on a group gives `validation`. Mark the tasks.
   `review_day` `confirm` does not count a group as unmarked.
 
 ## Taxonomy effects
 
-- A `manage_categories` `delete` of an area or activity type also changes
-  each `accepts`. With `reassignToId`, the new id replaces the old one. With
-  `reassignToId: null`, or with no `reassignToId`, the id goes. A list with no
-  id left accepts any.
-- An edit of a global item forks it, and each `accepts` then names the fork
-  (taxonomy.md §Editing globals forks them).
-- An undo restores the rules. It is `stale` when a shield changed after the
-  change.
+- A `manage_categories` `delete` updates each `accepts` for an area or type.
+  `reassignToId` substitutes the new id. Omission or `null` removes the old id.
+  An empty list accepts any value.
+- A global edit replaces the old id with the fork (taxonomy.md §Editing globals forks them).
+- Undo restores shields. A later shield change gives `stale`.
 
 ## Focus on a group
 
@@ -201,5 +187,5 @@ a day before today. `inbox-fit` and `energy` never come from MCP.
 | `fragmented` | idea | Many short blocks, each in a new area. |
 
 `eventIds` are public ids, also of the day before or after (`day-over` has
-none). `message` is one sentence. A check has no fix: fix it with
-`write_events` only when the user asks.
+none). `message` is one sentence in the language of the user. The check supplies no fix.
+Use `write_events` to fix it only on request.
