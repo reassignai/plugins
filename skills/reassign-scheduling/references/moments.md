@@ -1,101 +1,70 @@
 # Moments (trackers)
 
-A **moment** is one entry in a tracker of the user. A tracker is a thing that
-the user counts or rates: a daily check-off, glasses of water, a rating.
-The user makes the trackers in the app. Two tools use them: `get_moments` reads
-and `log_moment` adds one entry. Cycle data is not part of these tools.
-
-Some clients do not get these tools, for example ChatGPT. Use this file only
-when `get_moments` is in your tool list. Without the tools, tell the user to
-read and log trackers in the app. Do not use an event or an Inbox item instead.
+A moment records one check-off, count, quantity, or rating in a tracker the user creates in the app.
+These tools exclude cycle data. Use them only when the host lists `get_moments`.
+Some clients, such as ChatGPT, lack them. Then direct the user to the app to read or log entries.
+Never substitute an event or Inbox item.
 
 ## Read: `get_moments`
 
-`get_moments` is read-only. All inputs are optional.
+This read-only call needs no prior `get_schedule`.
+Send both `from` and `to` (inclusive `YYYY-MM-DD`) or neither for today.
+Optional `trackerId` limits the read to one tracker.
+The result gives `now`, `timezone`, `trackers`, and `entries`.
+Use local `YYYY-MM-DDTHH:MM` in that `timezone`.
 
-| Input | Meaning |
-|---|---|
-| `from`, `to` | ISO dates (`YYYY-MM-DD`), inclusive. Send both or neither. Neither means today. |
-| `trackerId` | Keeps one tracker. |
-
-The result has `now`, `timezone`, `trackers` and `entries`. A time is a local
-datetime `YYYY-MM-DDTHH:MM` in `timezone`, as in the other tools. You do not
-need a `get_schedule` call first.
-
-- **`trackers[]`** is `{id, name, scale, unit?, ratingMin?, ratingMax?,
-  target?, lastEntry?}`. `scale` is `tally`, `rating` or `quantity`.
-- **`lastEntry`** is `{id, time, value, note?, origin}`. It is the most recent
-  entry of the tracker in all time, not only in the range. It is absent when
-  no entry is visible to you. Read absence as "no entry", not as an error.
-- **`entries[]`** is `{id, trackerId, time, value, note?, origin}` for the
-  range, oldest first. An empty list means no visible entry in the range.
-- **`origin`** is `health` for an entry from a health source, else `reassign`.
-- **Health entries.** A third-party AI client is an OAuth client that is not a
-  client-bound Reassign app. It never gets an entry with `origin: "health"`.
-  This is also true when the user turns on the Health sharing for AI setting in the app. Its `lastEntry`
-  is the latest entry that is not from Health. So a count can be lower than
-  the app shows.
-- A `rating` tracker always has `ratingMin` and `ratingMax`.
-- `trackers` holds the trackers that the user can log against. An entry of an
-  archived tracker stays in `entries`, so its `trackerId` can be absent from
-  `trackers`. Report such an entry as "an archived tracker"; do not guess a name.
-- A `trackerId` that is not in `trackers` gives `not_found`. Read `get_moments`
-  with no `trackerId` and try again with an id from that list.
+- `trackers[]` gives `{id, name, scale, unit?, ratingMin?, ratingMax?, target?, lastEntry?}`.
+  `scale` is `tally`, `rating`, or `quantity`. Ratings always have both bounds.
+- `lastEntry` gives `{id, time, value, note?, origin}` for the latest visible entry across all dates.
+  Absence means no visible entry, not an error.
+- `entries[]` gives `{id, trackerId, time, value, note?, origin}` for the range, oldest first.
+  An empty list means no visible entries in that range.
+- `origin` gives `health` for a health source and `reassign` otherwise. A third-party AI client
+  (an OAuth client other than a client-bound Reassign app) never sees `origin:"health"` entries,
+  even with Health sharing with AI on. Its `lastEntry` excludes Health.
+  Counts can fall below app counts.
+- `trackers` lists only trackers available for new entries.
+  Entries from archived trackers remain. If an entry's `trackerId` has no match in `trackers`,
+  say "an archived tracker". Never guess a name.
+- A `trackerId` outside that list gives `not_found`.
+  Reread without `trackerId` and retry with a listed id.
 
 ### Answer a question
 
-- **"When did I last log X?"** Call `get_moments` with no range. Find the
-  tracker by `name`. Give the `time` of its `lastEntry`, and the `value` when it
-  helps. Compare that time with `now` for "how long ago". With no
-  `lastEntry`, say that you see no entry; do not say "never".
-- **"How many today?" / "this week?"** Call `get_moments` with the range, and
-  `trackerId` when you have it. Count or sum the `entries` yourself. Compare
-  the result with `target` only when the tracker has one.
-- **Match the tracker by name.** If no tracker matches, tell the user and list
-  the tracker names. If several match, ask which one. Never invent a tracker
-  and never guess between two.
-- Report what the data shows. Do not explain a value or a gap as a sign of
-  health or illness (see "Guardrail").
+Match by `name`. If none match, say so, list names, and ask the user.
+For several matches, ask which one. Never invent or guess a tracker.
+
+- For the last log, omit the range. Give `lastEntry` `time` and, if useful, `value`.
+  Compare with `now` for elapsed time. Without `lastEntry`, say you see no entry.
+  Never say "never".
+- For totals, send the range and known `trackerId`. Count or sum `entries` yourself.
+  Compare with `target` only if present.
 
 ## Write: `log_moment`
 
-`log_moment` adds one entry. It changes nothing else.
+Log one entry only when the user requests it. The call changes nothing else.
+Never log an entry because an event ended or a routine is due. Ask first about unclear trackers or values.
 
-| Input | Meaning |
-|---|---|
-| `trackerId` | Required. Copy the `id` from a `get_moments` read. |
-| `time` | Optional local datetime. Default: now. |
-| `value` | Optional. Default: the default value of the tracker. A rating must be from `ratingMin` to `ratingMax`. |
-| `note` | Optional text, 1000 characters at most. |
+- Copy `trackerId` from `get_moments` before each log. Never construct an id or substitute a name.
+- Use the user's local `time`. For "At 8 this morning", use the date of `now`.
+  Omit `time` if the user gives none. It defaults to now.
+- Send the stated `value`. If the user gives none, omit `value` for the tracker default.
+  For ratings outside `ratingMin` to `ratingMax`, ask the user. Never adjust the value yourself.
+- Optional `note` accepts up to 1000 characters.
 
-The result is `{created: {id, trackerId, time, value, note?, origin}}`, with
-`origin: "reassign"`.
-
-- **Resolve first.** Call `get_moments` before `log_moment`, and take the
-  `trackerId` from that read. Do not build an id and do not use a name as an id.
-- **Log only what the user asked.** One request gives one entry. Do not log an
-  entry because an event ended or because a routine is due.
-- **Use the time that the user gave.** "At 8 this morning" becomes that local
-  time on the date of `now`. With no time, omit `time`.
-- **Use the value that the user gave.** With no value, omit `value`. For a
-  rating outside the bounds, ask the user; do not clamp it.
-- **No undo.** The result has no `undoToken`, so there is nothing to give to
-  `undo_changes`. Tell the user that a wrong entry is removed in the app.
-  When the request is not clear (which tracker, which value), ask before you
-  log.
-- **After an uncertain result,** read `get_moments` before a retry, so that
-  you do not log the entry twice.
+Expect `{created:{id, trackerId, time, value, note?, origin}}` with `origin:"reassign"`.
+If uncertain, read `get_moments` before a retry to prevent duplicates.
+No `undoToken` exists for `undo_changes`. Tell the user to remove incorrect entries in the app.
 
 ## Not available through MCP
 
-MCP cannot change or delete an entry. It cannot create, rename or delete a
-tracker, and it cannot change a target. The user does these in the app. Say so;
-do not use an event or an Inbox item as a substitute.
+Direct the user to the app to change or delete entries, create, rename,
+or delete trackers, or change targets. MCP cannot do this.
 
 ## Guardrail
 
-Tracker data is the record of the user, not medical information. Do not
-interpret it as a symptom, a trend of a condition, or proof that a treatment
-works. Do not give advice on medication, doses, or timing, also when a tracker
-has the name of a medicine. The clinical rule of SKILL.md §What not to do
-applies here without change.
+Tracker data is the user's record, not medical information.
+Report only what the data shows. Never interpret values or gaps as symptoms,
+health, illness, condition trends, or evidence that treatment works.
+Never advise on medication, doses, or times, even for trackers with medicine names.
+Apply SKILL.md §What not to do.

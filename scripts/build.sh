@@ -104,8 +104,8 @@ if grep -rn --include='*.md' -i -E "npx -y|pnpm add|npm i(nstall)? |claude mcp a
   echo "README.md or claude/ markdown contains MCP install/endpoint text that triggers Claude Directory DP_TAG_BOUNCE"
   exit 1
 fi
-if grep -rn -i -E "/plugin install|--[a-z]+" "$ROOT/claude/README.md"; then
-  echo "claude/README.md contains install commands or CLI options that trigger Claude Directory policy checks"
+if grep -rn --include='*.md' -i -E '/plugin install|(^|[[:space:]`(])--[a-z]+' "$ROOT/claude/README.md" "$ROOT/claude/skills"; then
+  echo "claude/ markdown contains install commands or CLI options that trigger Claude Directory policy checks"
   exit 1
 fi
 ROOT="$ROOT" node -e '
@@ -120,11 +120,11 @@ ROOT="$ROOT" node -e '
   for (const file of walk(base)) {
     const rel = relative(root, file);
     readFileSync(file, "utf8").split("\n").forEach((line, idx) => {
-      const dots = (line.match(/[A-Za-z0-9_\[\]"]+\.[A-Za-z]{2,}\b/g) || [])
-        .filter((x) => !x.endsWith(".md") && !/^e\.g$/i.test(x) && !/^\d/.test(x));
+      const dots = (line.match(/[A-Za-z0-9_\[\]"]+\.[A-Za-z]\w+/g) || [])
+        .filter((x) => !x.endsWith(".md"));
       if (dots.length) bad.push(`${rel}:${idx + 1}: address-like dot notation (${dots.join(", ")})`);
       if (/\bhttps?\b/i.test(line)) bad.push(`${rel}:${idx + 1}: "http(s)" text`);
-      if (/\btools\/(list|call)\b/.test(line)) bad.push(`${rel}:${idx + 1}: "tools/list" or "tools/call" path`);
+      if (/\btools\/(list|call)\b/i.test(line)) bad.push(`${rel}:${idx + 1}: "tools/list" or "tools/call" path`);
       if (/<[^>]+>@/.test(line)) bad.push(`${rel}:${idx + 1}: angle-bracket "@" token`);
       if (/\bfetch\b/i.test(line)) bad.push(`${rel}:${idx + 1}: "fetch" word`);
     });

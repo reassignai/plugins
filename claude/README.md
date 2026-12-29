@@ -1,20 +1,26 @@
 # Reassign
 
-Plan, edit, and review your day on Reassign's circular 24-hour calendar, with ADHD-friendly scheduling methods applied as concrete edits to your dial.
+Plan, edit, and review your day on Reassign's circular 24-hour calendar.
+Reassign applies ADHD-friendly methods directly to the dial.
 
-## What's included
+## Features
 
-- **Scheduling skill (`reassign-scheduling`)**: day and week planning, Inbox capture and triage, project next actions, microtasks, recurring routines, calendar sync rules, and past-day reflection.
-- **Reassign MCP connector**: declared by this plugin — no manual server setup is needed. Sign in with your Reassign account when prompted.
+The `reassign-scheduling` skill covers daily and weekly plans, Inbox capture and triage,
+next project actions, microtasks, recurring routines, calendar sync rules, and past-day reviews.
+
+The plugin includes the Reassign MCP connector. No manual server setup is necessary.
+Sign in with your Reassign account at the prompt.
 
 ## Requirements
 
-- A Reassign account with an active trial or subscription.
-- Reassign offers general planning and time-management methods. It does not provide medical or clinical advice.
+You need a Reassign account with an active trial or subscription. Reassign offers general planning and time management.
+It gives no medical or clinical advice.
 
 ## Feedback tool
 
-The Reassign MCP server includes a `send_feedback` tool. The assistant uses it only when you ask to send feedback or agree to a bug report. Each report is a short description of one bug, idea, or comment and does not send your conversation or schedule. Reports go by email to the Reassign team, with at most one acknowledgment email per UTC day.
+The assistant uses `send_feedback` only on request or with your consent to a bug report.
+Each short report covers one bug, idea, or comment. It excludes your conversation and schedule.
+Reassign emails the team. You get at most one acknowledgment email per UTC day.
 
 ## Links
 

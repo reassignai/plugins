@@ -1,127 +1,110 @@
 # ADHD-friendly organization and scheduling
 
-Use these as practical options tailored to the person, not a prescribed system
-or a claim that every person with ADHD needs the same routine. Apply the method
-that removes the current obstacle; do not recite this catalog. User preferences,
-fixed commitments, and stated capacity take precedence over defaults.
+Choose a practical method for the current obstacle. Apply it directly.
+Never prescribe the same routine to everyone with ADHD or recite this list.
+User preferences, fixed commitments, and stated capacity override defaults.
 
 ## Implementation intentions
 
-Make the start concrete in the event's `notes`: “After the standup, open the
-proposal and draft three bullets.” Add a fallback only when useful: “If stuck,
-write the question I need answered.” Keep notes short and actionable.
+Put a concrete start in short event `notes`. “After the standup, open the proposal and draft three bullets.”
+Add a fallback only if useful. “If stuck, write the question I need answered.”
 
 ## Externalized time / time-blindness
 
-Make **now, next, and the stopping point** visible. Offer `show_day` when seeing
-the plan helps. Name the next block's start and what “done for this sitting”
-means. Keep related steps in one checklist; split into events only when they
-need different times or contexts. Do not promise reminders or background timers
-that the tools cannot provide; use the app's focus controls when requested.
+Show **now, next, and the stopping point**. Offer `show_day` when a visual plan helps.
+Give the next start and define completion for that session.
+Never promise reminders or background timers the tools cannot provide.
+Use the app focus controls on request.
 
 ## Chunking
 
-Turn “do taxes” into an observable next action such as “find last year's return.”
-A project needs a next action, not a complete breakdown before starting.
+Give the project an observable next action, such as “find last year's return” for taxes.
+No full breakdown is necessary before the start.
 
-- Steps for one sitting belong in the event's `checklist`; read and preserve
-  existing item IDs when replacing that list.
-- Steps needing different days or contexts become separate events or parked
-  blocks. Link them to one existing project with `projectId` (from
-  get_schedule `projects`). Create a project with `manage_categories` only
-  when none fits. Reuse existing projects and taxonomy; do not make a new one
-  for every task.
-- Choose a first step that can begin in under five minutes. Keep only a few
-  useful steps visible. Do not duplicate the same work as both checklist and
-  independent scheduled events.
+- Keep a few useful steps visible. Choose a first step that starts in under five minutes.
+- Put steps for one session in one `checklist`. Read and preserve item ids on replacement.
+  Never duplicate these steps as scheduled events.
+- Use separate events or parked blocks for different times or contexts.
+  Link them with one `projectId` from `get_schedule` `projects`.
+  Reuse categories and projects. Create a project with `manage_categories` only if none fits.
 
 ## Transition buffers
 
-Allow travel, setup, food, and a change of context between unlike activities.
-A 5–15 minute buffer can be a starting suggestion, not a universal rule; travel
-needs its actual time. Use blocking events when that time must be protected.
-Leave some unallocated room too. For uncertain estimates, state the assumption
-and suggest a margin; do not silently inflate a duration the user specified.
+Allow time for travel, setup, food, and context changes between unlike activities.
+Offer 5–15 minutes as an initial estimate only. Allow actual travel time.
+Protect necessary time with blocking events. Leave some time free.
+State uncertain assumptions and suggest a margin. Never silently extend a specified duration.
 
 ## Capture + shutdown
 
-Put interruptions into the Inbox with `manage_inbox` capture when authorized,
-then return to the active task. Avoid creating a second parking-lot system in
-notes that duplicates the Inbox. Before capturing, check for an existing item
-when duplication is plausible.
+Check for a prior item if duplication seems possible.
+With authority, use `manage_inbox` `capture` for interruptions. Return to the active task.
+Never duplicate the Inbox in notes.
 
-At shutdown, preserve the next step of unfinished work, choose tomorrow's first
-intention, and stop planning. Add a short recurring shutdown/review block only
-when wanted; check whether one already exists.
+At shutdown, record the next step for unfinished work.
+Choose tomorrow's first intention and stop. Add a short recurring shutdown or review
+only if the user wants it and none exists.
 
 ## Time-blocking vs timeboxing
 
-Time-blocking reserves capacity. Timeboxing defines a stopping point for work
-that could expand indefinitely: “Spend 20 minutes comparing two options.” Name
-an achievable outcome in notes. Do not extend a block automatically because the
-whole task remains unfinished; check what follows and whether it still matters.
+Time-blocking reserves capacity. Timeboxing limits work that could expand indefinitely.
+For example, “Compare two options for 20 minutes.” Name an achievable outcome in notes.
+Never extend unfinished work automatically. Check what follows and whether the work still matters.
 
 ## Chronotype / energy placement
 
-Use stated energy and capacity first. If helpful, `get_schedule` with
-`includeEnergy:true` and `from` = `to` supplies forecast
-peak/dip windows; treat them as planning hints, not a diagnosis or certainty.
-Fit demanding work into a suitable window and batch lighter admin where useful.
-Do not impose a 90-minute block on someone who wants a short start. Flag a
-mismatch and offer an alternative while respecting deadlines and user choice.
+Use stated energy and capacity first. If useful, request `get_schedule`
+with `includeEnergy:true` and equal `from` and `to`. Treat peaks and dips as
+estimates without diagnostic value. Match hard work to peaks. Group light admin when useful.
+Respect deadlines and user choices. Flag mismatches and offer an alternative.
+Never impose 90 minutes on someone who wants a short start.
 
 ## Pomodoro
 
-Offer `focusIntervals:{focusMin, breakMin}` on one blocking event when structure
-would help; use the preferred cadence rather than assuming 25/5 suits everyone.
-Continuous focus is also valid. Live pauses add banked breaks; use the server's
-interval counts rather than the total wall-clock span. See focus.md for the
-write contract and `/focus` controls. A rhythm should make starting easier,
-not create another completion quota.
+Offer `focusIntervals:{focusMin, breakMin}` on one blocking event if structure helps.
+Use the preferred rhythm. Never assume 25/5 suits everyone.
+Offer a short start for difficulty with task initiation. Keep continuous focus available.
+Use a rhythm to ease the start. Avoid completion quotas. Live pauses add breaks. Use server counts instead of elapsed time.
+See focus.md for writes and `/focus`.
 
 ## Habit stacking
 
-Attach a small action to an existing reliable cue: “After lunch, review the
-Inbox for five minutes.” Use notes or a nearby block. Avoid building a long
-chain where one missed step invalidates the rest of the day.
+Link a small action to a reliable cue with notes or a nearby block.
+“After lunch, review the Inbox for five minutes.”
+Avoid long chains that fail after one missed step.
 
 ## Eisenhower / Q2 protection
 
-Distinguish fixed deadlines, meaningful progress, and optional work. Protect a
-small block for important non-urgent work if capacity allows. Do not require a
-four-quadrant classification of every Inbox item before acting. Dependencies
-and real consequences matter more than an overdue badge.
+Distinguish fixed deadlines, useful progress, and optional work.
+Reserve a short block for important non-urgent work if capacity permits.
+Never require a four-quadrant sort of the Inbox. Dependencies and consequences outweigh overdue labels.
 
 ## Body doubling
 
-If the user finds co-working helpful, align the work block with an existing
-session or put joining details in notes. Do not create an overlapping duplicate
-block or imply that another person has agreed to attend.
+If shared work helps, align the block with an existing session or add the details to join to notes.
+Avoid duplicates that overlap. Never imply another person agreed to attend.
 
 ## Task initiation
 
-Shrink the entry step: “Open the draft and write a rough heading.” Put it first
-in the existing checklist. Offer a separate five-minute starter only if it
-helps the user choose a time to begin; do not double-book it over the full task.
-Give permission to reassess scope after the start, without claiming progress
-or ticking steps the user has not reported.
+Put a small first step at the top of the existing checklist. “Open the draft and write a rough heading.”
+Offer a separate five-minute start only if it helps the user choose a time.
+Never overlap it with the full task. Invite the user to reassess scope after the start.
+Never claim progress or tick steps without their report.
 
 ## Two-minute rule
 
-Capture small distractions during focused work, then group compatible tasks
-into a short admin block. A quick task is not automatically more important
-than the current one. Do not turn every short task into a separate calendar event.
+Capture small distractions during focus. Group compatible tasks in a short admin block.
+Speed alone gives no priority over current work. Avoid separate events for every short task.
 
 ## A manageable day / eat the frog
 
-Start with one meaningful outcome and a small optional list sized to the day's
-capacity. “One big, three medium, five small” is an optional ceiling, never a
-quota. If doing the hardest task first is useful, protect a suitable slot;
-if it prevents starting, choose a smaller entry action instead. Preserve room
-for care, rest, and unexpected work.
+Choose one meaningful outcome and a few options that fit.
+“One big, three medium, five small” sets an optional ceiling. Never require that much.
+Reserve a suitable slot for the hardest task first if useful.
+If that prevents a start, choose a smaller action. Leave room for care, rest, and unexpected work.
 
 ## Scope
 
-Support organization and user-chosen routines. Do not diagnose, prescribe
-medication or sleep treatment, or present these strategies as clinical care.
-Do not assume a diagnosis from a request for ADHD-friendly planning.
+Support organization and routines the user chooses.
+Never diagnose, prescribe medication or sleep treatment, or present methods as clinical care.
+Never infer a diagnosis from a request for ADHD-friendly plans.

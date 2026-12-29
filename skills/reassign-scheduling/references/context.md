@@ -2,115 +2,90 @@
 
 ## Find events and Inbox items
 
-Use `find_event {query}` when you know a name but need an id. It returns
-`events`, `inbox`, `inboxMatchedCount`, `nextInboxOffset`, `ambiguous`, and
-`timezone`. Search is case- and accent-insensitive on both collections.
+Use `find_event {query}` for a name without an id.
+It returns `events`, `inbox`, `inboxMatchedCount`, `nextInboxOffset`, `ambiguous`, and `timezone`.
+Both searches ignore case and accents.
 
-- **Events** match fuzzily and return best match first. The default window is
-  the past week through the next 30 days; `from`/`to` change that window.
-  The window spans 92 days at most. A wider range, or a `to` before `from`,
-  fails with `validation`.
-  The inclusive date range matches any actual event overlap, including an
-  overnight event that started earlier. An event ending exactly at the first
-  day's midnight does not overlap. `timeOfDay` filters the event's actual
-  start time, not the part spilling into a later day.
-  Each hit adds a name-match `score` from 0 to 1 (1 exact, 0.9 prefix, 0.75
-  substring). Scores below 0.34 are excluded. This measures name similarity;
-  it does not establish that an event is the user's intended target.
-  `score` is output-only; leave it out when building a write from a search hit.
-  A recurring series returns one occurrence:
-  the best match (including a renamed occurrence), then nearest to today on a
-  tie. Copy its returned id when editing that occurrence.
-- **Inbox items** match when their name contains the query. They come in tray
-  order, up to 50 per page, with the same fields as the `get_schedule` `inbox`.
-  They have no `score`.
-  `inboxMatchedCount` is the total number of matches. Follow a non-null
-  `nextInboxOffset` as `inboxOffset`, keeping the query and filters, until the
-  requested scope is covered. Restart pagination after an Inbox write.
-  This offset pages only `inbox`; the same event results appear on each page.
-- **Filters have different scope.** `areaId` and `activityTypeId` filter both
-  collections. `from`, `to`, and `timeOfDay` filter only events: an Inbox match
-  may be planned for any day or have no planned date. For Inbox items planned
-  for a specific day, use `get_schedule` with `includeInbox:true` and
-  `inboxPlannedOn`, or inspect the search results' planned dates yourself.
-- **Choose the target.** `ambiguous:true` reports a tie between distinct events;
-  two occurrences of one series are not ambiguous. It does not describe Inbox
-  matches. Resolve multiple plausible items or an event/Inbox name collision
-  from the user's intent, and ask when that leaves the target unclear.
-- **Route the write.** Edit an `events` result with `write_events` and remove it
-  with `delete_events`. Edit, remove, or place an `inbox` result with
-  `manage_inbox`; placement uses `{op:"schedule", id, start}`. Keep its item id
-  so placement lifts the existing intention off the tray.
+- **Events.** Fuzzy matches appear best first. The default window covers the past week
+  through the next 30 days. Override with `from`/`to`.
+  More than 92 days or `to` before `from` gives `validation`.
+  Any actual overlap with the inclusive range counts, even from a prior night.
+  An end at midnight at the start of the first day does not count.
+  `timeOfDay` tests the actual start only.
+- **Scores.** Each event has an output-only name `score` from 0 to 1
+  (1 exact, 0.9 prefix, 0.75 substring). Results exclude scores below 0.34.
+  Never infer intent from similarity. Omit `score` from writes.
+  Each series returns its best match, even a renamed occurrence.
+  The nearest to today wins a tie. Copy that id to edit that occurrence.
+- **Inbox.** Names must contain the query. Results follow tray order,
+  up to 50 per page, with `get_schedule` `inbox` fields and no `score`.
+  `inboxMatchedCount` counts all matches. Pass non-null `nextInboxOffset` as `inboxOffset`
+  with unchanged query and filters until you cover the requested scope.
+  Events repeat on each page. Restart pagination after an Inbox write.
+- **Filters.** `areaId` and `activityTypeId` apply to both collections.
+  `from`, `to`, and `timeOfDay` apply only to events.
+  Inbox matches can have any planned date or none. Check dates yourself
+  or use `get_schedule` with `includeInbox:true` and `inboxPlannedOn` for one day.
+- **Target.** `ambiguous:true` indicates a tie between distinct events.
+  Two occurrences of one series never qualify. Check multiple plausible Inbox
+  items and event/Inbox collisions separately. Ask if intent remains unclear.
+- **Write.** Use `write_events` to edit events and `delete_events` to remove them.
+  Use `manage_inbox` to edit, remove, or place Inbox items.
+  `{op:"schedule", id, start}` needs the item id to remove that intention from the tray.
 
 ## Read weather and energy for one day
 
-Both reports are optional fields of `get_schedule`. Set `from` and `to` to
-the same ISO date. Use `includeWeather:true`, `includeEnergy:true`, or both.
-Each true flag on a multi-day range is a `validation` error. For a
-week plan, read the week's schedule, then request reports for individual days
-where they affect placement. `includeLookups:false` can keep those follow-up
-reads smaller.
+Use `get_schedule` with the same ISO date for `from` and `to`.
+Request `includeWeather:true`, `includeEnergy:true`, or both.
+Either true flag on multiple days gives `validation`.
+For a week, read the schedule first. Request individual reports only where they affect placement.
+`includeLookups:false` shortens later reads.
 
-The reports are prose strings: `weather` and `energy`. Schedule events and
-free slots remain structured, using the top-level `timezone`.
+`weather` and `energy` contain text. Events and free slots keep structured spans in the top-level `timezone`.
 
 ### Weather
 
-With neither weather option set, `get_schedule` includes a one-line headline
-when a saved or timezone-guessed city is available. It describes the requested
-single day, or today when today is in a multi-day range; other ranges omit it.
-`show_day` also includes a headline. That is enough for a quick glance.
+Without weather options, a saved city or one from the timezone permits a one-line headline.
+It covers the requested day or today within a multi-day range.
+Other ranges omit it. `show_day` also gives a headline.
 
-- Request `includeWeather:true` for an outdoor or weather-sensitive plan
-  (a run, commute, picnic, gardening), or an explicit weather question. It
-  replaces the headline with the full forecast: temperature range, conditions,
-  rain window, daylight, and a part-of-day breakdown.
-- Omit `weatherLocation` to use the user's city; set a city/place name to ask
-  about somewhere else. `weatherLocation` requires `includeWeather:true`.
-  For example, `get_schedule {from:"2026-10-03", to:"2026-10-03",
-  includeWeather:true, weatherLocation:"London"}` reads October 3 in London.
-- With a location override, the forecast date and times are local to that
-  place, and the report labels its timezone. The returned schedule still uses
-  the user's timezone. Convert a forecast window to that timezone before
-  writing event times, including any date change across midnight.
-- Relay a missing-location or unavailable-forecast response instead of
-  inventing conditions. A guessed city is approximate; keep that qualification.
-- Place outdoor work in a dry, daylight window. If an existing block is in
-  forecast rain, offer a move. Pair daylight with the user's energy peak when
-  useful (adhd-methods.md §Chronotype / energy placement). Act on a
-  weather/mood preference only when the user has stated it.
+- Use `includeWeather:true` for outdoor or weather-sensitive plans and explicit weather questions.
+  The full forecast replaces the headline. It gives the temperature range, conditions,
+  rain window, daylight, and details by part of day.
+- Default to the user's city. Another place needs `weatherLocation` and `includeWeather:true`.
+  `get_schedule {from:"2026-10-03", to:"2026-10-03", includeWeather:true, weatherLocation:"London"}`
+  reads October 3 in London.
+- An override gives dates and times in the forecast's stated local timezone.
+  Convert windows to the user's schedule timezone before writes. Account for midnight date changes.
+- Relay absent locations or unavailable forecasts. Never invent conditions.
+  Describe a city from the timezone as an estimate.
+- Choose dry daylight for outdoor work. Offer to move blocks if the forecast predicts rain.
+  Combine daylight with energy peaks if useful (adhd-methods.md §Chronotype / energy placement).
+  Act only on stated weather or mood preferences.
 
 ### Energy
 
-`includeEnergy:true` adds the user's forecast energy report: peak/dip windows,
-today's current level and its drivers, and calibration state. It uses logged
-sleep, tracked caffeine/intakes, and the energy levels the user logs. Use it
-when alertness affects placement or the user asks about their energy.
+Use `includeEnergy:true` when alertness affects placement or the user asks about energy.
+The forecast gives peaks, dips, today's current level and causes, and calibration state.
+It uses sleep logs, tracked caffeine and other intakes, and energy logs.
 
-- The date is the same `from`/`to` day. A future day forecasts from habitual
-  sleep; a past day uses actual logged sleep where recorded. Energy is still
-  modeled, not measured; do not present it as a record of how the day felt.
-- At least one logged night of sleep is needed. With none, the report asks
-  the user to log sleep; relay that response without fabricating a curve.
-- Respect stated energy and capacity. Use forecast peaks for demanding work
-  and dips for admin or errands. If demanding work already sits in a dip,
-  offer a move rather than silently changing it.
-- Reading the report does not enable a dial layer. `show_day` paints energy
-  only when the user has enabled that layer (off by default);
-  `includeEnergy:true` reads it regardless of that display setting.
-- A read event can carry `energyRole` (output only). `"sleep"` marks a block
-  that the energy model reads as sleep. With no `energyRole`, the model can
-  still read a block as sleep from its name or its hours.
-- A connected health source also moves the forecast. A painted night counts
-  as sleep. HRV and resting heart rate can give a readiness offset. The
-  report names no vital and no readiness driver.
-- A third-party AI client is an OAuth client that is not a client-bound
-  Reassign app. It gets no Health vitals, no readiness offset, and no Health
-  moment entries. A Health block counts only when the user turns on
-  the Health sharing for AI setting in the app. The same
-  applies to Health-written actual sleep times on the user's own blocks. So
-  the report can differ from the in-app curve. Do not infer a vital from it.
-- The app can include a menstrual-cycle rhythm in its energy layer. That term
-  is absent from MCP reports: cycle data stays out of AI surfaces. A difference
-  from the in-app curve can be intentional. Never ask for, infer, or record
-  cycle data through a tool.
+- The requested day uses habitual sleep for future dates or available sleep records for past dates.
+  The model estimates energy. Never report the estimate as a measurement or a record of how the user felt.
+  Without at least one night of sleep data, relay the request to log sleep. Never invent a curve.
+- Respect stated energy and capacity. Place hard work at peaks and admin or errands in dips.
+  Offer to move hard work out of dips. Never move it silently.
+- The dial layer defaults to off. `show_day` shows energy only if the user enables it.
+  The flag reads the report independently and leaves the layer unchanged.
+- Output-only `energyRole` of `"sleep"` identifies sleep. Without a role,
+  the model can use the name or hours.
+- Connected health sources can affect forecasts. A Health night on the dial counts as sleep.
+  HRV and resting heart rate can supply a readiness offset.
+  The report names no vital or readiness driver. Never infer a vital.
+- Third-party AI clients (calendars.md §Health sources) receive no Health vitals,
+  readiness offset, or Health moment entries. Health blocks and Health actual sleep times
+  on the user's own blocks count only when the user turns on Health sharing with AI in the app.
+  The app curve can differ by design.
+- The app energy layer can include a menstrual-cycle rhythm. AI surfaces and MCP reports exclude cycle data,
+  so a difference from the app curve can be intentional.
+  Never ask for, infer, or record cycle data through a tool.
+- ChatGPT receives no tracker entries. Its report excludes intake and energy level logs.
